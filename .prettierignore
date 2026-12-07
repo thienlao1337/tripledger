@@ -1,0 +1,6 @@
+node_modules
+.expo
+dist
+src/core/db/migrations/meta
+*.sql
+package-lock.json
