@@ -1,0 +1,851 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "0b9d35f9-987b-4382-95a2-a97eba22b787",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "app_meta": {
+      "name": "app_meta",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "exchange_rates": {
+      "name": "exchange_rates",
+      "columns": {
+        "base_currency": {
+          "name": "base_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quote_currency": {
+          "name": "quote_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rate": {
+          "name": "rate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "exchange_rates_base_currency_quote_currency_pk": {
+          "columns": [
+            "base_currency",
+            "quote_currency"
+          ],
+          "name": "exchange_rates_base_currency_quote_currency_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "exchange_rates_base_chk": {
+          "name": "exchange_rates_base_chk",
+          "value": "length(\"exchange_rates\".\"base_currency\") = 3 AND \"exchange_rates\".\"base_currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "exchange_rates_quote_chk": {
+          "name": "exchange_rates_quote_chk",
+          "value": "length(\"exchange_rates\".\"quote_currency\") = 3 AND \"exchange_rates\".\"quote_currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "exchange_rates_rate_pos_chk": {
+          "name": "exchange_rates_rate_pos_chk",
+          "value": "CAST(\"exchange_rates\".\"rate\" AS REAL) > 0"
+        },
+        "exchange_rates_origin_chk": {
+          "name": "exchange_rates_origin_chk",
+          "value": "\"exchange_rates\".\"origin\" IN ('BUNDLED', 'REMOTE')"
+        }
+      }
+    },
+    "expense_splits": {
+      "name": "expense_splits",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "input_value": {
+          "name": "input_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owed_minor": {
+          "name": "owed_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owed_base_minor": {
+          "name": "owed_base_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "expense_splits_expense_participant_uq": {
+          "name": "expense_splits_expense_participant_uq",
+          "columns": [
+            "expense_id",
+            "participant_id"
+          ],
+          "isUnique": true
+        },
+        "expense_splits_participant_idx": {
+          "name": "expense_splits_participant_idx",
+          "columns": [
+            "participant_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "expense_splits_expense_id_expenses_id_fk": {
+          "name": "expense_splits_expense_id_expenses_id_fk",
+          "tableFrom": "expense_splits",
+          "tableTo": "expenses",
+          "columnsFrom": [
+            "expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_splits_participant_id_participants_id_fk": {
+          "name": "expense_splits_participant_id_participants_id_fk",
+          "tableFrom": "expense_splits",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "expense_splits_owed_nonneg_chk": {
+          "name": "expense_splits_owed_nonneg_chk",
+          "value": "\"expense_splits\".\"owed_minor\" >= 0 AND \"expense_splits\".\"owed_base_minor\" >= 0"
+        },
+        "expense_splits_input_nonneg_chk": {
+          "name": "expense_splits_input_nonneg_chk",
+          "value": "\"expense_splits\".\"input_value\" IS NULL OR \"expense_splits\".\"input_value\" >= 0"
+        }
+      }
+    },
+    "expenses": {
+      "name": "expenses",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trip_id": {
+          "name": "trip_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payer_id": {
+          "name": "payer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'EXPENSE'"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fx_rate": {
+          "name": "fx_rate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fx_rate_source": {
+          "name": "fx_rate_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_amount_minor": {
+          "name": "base_amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "split_mode": {
+          "name": "split_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origin_device_id": {
+          "name": "origin_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sync_state": {
+          "name": "sync_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "server_updated_at": {
+          "name": "server_updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "expenses_trip_feed_idx": {
+          "name": "expenses_trip_feed_idx",
+          "columns": [
+            "trip_id",
+            "deleted_at",
+            "occurred_on"
+          ],
+          "isUnique": false
+        },
+        "expenses_payer_idx": {
+          "name": "expenses_payer_idx",
+          "columns": [
+            "payer_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "expenses_trip_id_trips_id_fk": {
+          "name": "expenses_trip_id_trips_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "trip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expenses_payer_id_participants_id_fk": {
+          "name": "expenses_payer_id_participants_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "payer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "expenses_amount_pos_chk": {
+          "name": "expenses_amount_pos_chk",
+          "value": "\"expenses\".\"amount_minor\" > 0"
+        },
+        "expenses_base_amount_pos_chk": {
+          "name": "expenses_base_amount_pos_chk",
+          "value": "\"expenses\".\"base_amount_minor\" > 0"
+        },
+        "expenses_currency_chk": {
+          "name": "expenses_currency_chk",
+          "value": "length(\"expenses\".\"currency\") = 3 AND \"expenses\".\"currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "expenses_fx_rate_pos_chk": {
+          "name": "expenses_fx_rate_pos_chk",
+          "value": "CAST(\"expenses\".\"fx_rate\" AS REAL) > 0"
+        },
+        "expenses_identity_rate_chk": {
+          "name": "expenses_identity_rate_chk",
+          "value": "\"expenses\".\"fx_rate_source\" <> 'IDENTITY' OR \"expenses\".\"fx_rate\" = '1'"
+        },
+        "expenses_description_len_chk": {
+          "name": "expenses_description_len_chk",
+          "value": "length(trim(\"expenses\".\"description\")) BETWEEN 1 AND 120"
+        },
+        "expenses_occurred_on_chk": {
+          "name": "expenses_occurred_on_chk",
+          "value": "\"expenses\".\"occurred_on\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'"
+        },
+        "expenses_kind_chk": {
+          "name": "expenses_kind_chk",
+          "value": "\"expenses\".\"kind\" IN ('EXPENSE', 'SETTLEMENT')"
+        },
+        "expenses_category_chk": {
+          "name": "expenses_category_chk",
+          "value": "\"expenses\".\"category\" IN ('FOOD', 'GROCERIES', 'TRANSPORT', 'LODGING', 'ACTIVITIES', 'SHOPPING', 'OTHER')"
+        },
+        "expenses_fx_rate_source_chk": {
+          "name": "expenses_fx_rate_source_chk",
+          "value": "\"expenses\".\"fx_rate_source\" IN ('IDENTITY', 'CACHED', 'MANUAL')"
+        },
+        "expenses_split_mode_chk": {
+          "name": "expenses_split_mode_chk",
+          "value": "\"expenses\".\"split_mode\" IN ('EQUAL', 'EXACT', 'PERCENTAGE')"
+        },
+        "expenses_sync_state_chk": {
+          "name": "expenses_sync_state_chk",
+          "value": "\"expenses\".\"sync_state\" IN ('PENDING', 'SYNCED')"
+        },
+        "expenses_clock_chk": {
+          "name": "expenses_clock_chk",
+          "value": "\"expenses\".\"updated_at\" >= \"expenses\".\"created_at\""
+        }
+      }
+    },
+    "participants": {
+      "name": "participants",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trip_id": {
+          "name": "trip_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "remote_user_ref": {
+          "name": "remote_user_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origin_device_id": {
+          "name": "origin_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sync_state": {
+          "name": "sync_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "server_updated_at": {
+          "name": "server_updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "participants_trip_idx": {
+          "name": "participants_trip_idx",
+          "columns": [
+            "trip_id"
+          ],
+          "isUnique": false
+        },
+        "participants_trip_name_idx": {
+          "name": "participants_trip_name_idx",
+          "columns": [
+            "trip_id",
+            "lower(\"display_name\")"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "participants_trip_id_trips_id_fk": {
+          "name": "participants_trip_id_trips_id_fk",
+          "tableFrom": "participants",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "trip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "participants_name_len_chk": {
+          "name": "participants_name_len_chk",
+          "value": "length(trim(\"participants\".\"display_name\")) BETWEEN 1 AND 40"
+        },
+        "participants_kind_chk": {
+          "name": "participants_kind_chk",
+          "value": "\"participants\".\"kind\" IN ('SELF', 'LOCAL', 'INVITED')"
+        },
+        "participants_sync_state_chk": {
+          "name": "participants_sync_state_chk",
+          "value": "\"participants\".\"sync_state\" IN ('PENDING', 'SYNCED')"
+        },
+        "participants_clock_chk": {
+          "name": "participants_clock_chk",
+          "value": "\"participants\".\"updated_at\" >= \"participants\".\"created_at\""
+        }
+      }
+    },
+    "sync_queue": {
+      "name": "sync_queue",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "client_timestamp": {
+          "name": "client_timestamp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retry_count": {
+          "name": "retry_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sync_queue_seq_uq": {
+          "name": "sync_queue_seq_uq",
+          "columns": [
+            "seq"
+          ],
+          "isUnique": true
+        },
+        "sync_queue_ready_idx": {
+          "name": "sync_queue_ready_idx",
+          "columns": [
+            "status",
+            "next_attempt_at",
+            "seq"
+          ],
+          "isUnique": false
+        },
+        "sync_queue_entity_idx": {
+          "name": "sync_queue_entity_idx",
+          "columns": [
+            "entity_type",
+            "entity_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sync_queue_retry_nonneg_chk": {
+          "name": "sync_queue_retry_nonneg_chk",
+          "value": "\"sync_queue\".\"retry_count\" >= 0"
+        },
+        "sync_queue_payload_json_chk": {
+          "name": "sync_queue_payload_json_chk",
+          "value": "json_valid(\"sync_queue\".\"payload\")"
+        },
+        "sync_queue_entity_type_chk": {
+          "name": "sync_queue_entity_type_chk",
+          "value": "\"sync_queue\".\"entity_type\" IN ('TRIP', 'PARTICIPANT', 'EXPENSE')"
+        },
+        "sync_queue_operation_chk": {
+          "name": "sync_queue_operation_chk",
+          "value": "\"sync_queue\".\"operation\" IN ('CREATE', 'UPDATE', 'DELETE')"
+        },
+        "sync_queue_status_chk": {
+          "name": "sync_queue_status_chk",
+          "value": "\"sync_queue\".\"status\" IN ('PENDING', 'IN_FLIGHT', 'FAILED')"
+        }
+      }
+    },
+    "trips": {
+      "name": "trips",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_currency": {
+          "name": "base_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origin_device_id": {
+          "name": "origin_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sync_state": {
+          "name": "sync_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "server_updated_at": {
+          "name": "server_updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "trips_active_updated_idx": {
+          "name": "trips_active_updated_idx",
+          "columns": [
+            "deleted_at",
+            "updated_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "trips_name_len_chk": {
+          "name": "trips_name_len_chk",
+          "value": "length(trim(\"trips\".\"name\")) BETWEEN 1 AND 80"
+        },
+        "trips_base_currency_chk": {
+          "name": "trips_base_currency_chk",
+          "value": "length(\"trips\".\"base_currency\") = 3 AND \"trips\".\"base_currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "trips_sync_state_chk": {
+          "name": "trips_sync_state_chk",
+          "value": "\"trips\".\"sync_state\" IN ('PENDING', 'SYNCED')"
+        },
+        "trips_clock_chk": {
+          "name": "trips_clock_chk",
+          "value": "\"trips\".\"updated_at\" >= \"trips\".\"created_at\""
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {
+      "participants_trip_name_idx": {
+        "columns": {
+          "lower(\"display_name\")": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  }
+}
