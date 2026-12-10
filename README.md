@@ -14,6 +14,8 @@ resolution, exact multi-currency money maths and debt simplification.
 Screenshots are from the web build (`expo start --web`); the native builds have not been run on a
 device yet.
 
+> **How this was built:** developed with Claude Code as a coding agent; the architecture, the review of every change and the tests are my responsibility.
+
 ## What it does
 
 - Trips with companions, expenses in any currency, equal / exact / percentage / share splits.
