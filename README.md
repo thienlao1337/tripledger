@@ -1,5 +1,7 @@
 # TripLedger
 
+[![CI](https://github.com/thienlao1337/tripledger/actions/workflows/ci.yml/badge.svg)](https://github.com/thienlao1337/tripledger/actions/workflows/ci.yml)
+
 Offline-first group expense tracker for trips: a React Native (Expo) portfolio project showing
 local-first persistence, a persistent outbox with idempotent replication, Last-Write-Wins conflict
 resolution, exact multi-currency money maths and debt simplification.
@@ -11,8 +13,7 @@ resolution, exact multi-currency money maths and debt simplification.
 | ------------------------------------------- | ----------------------------------------- |
 | ![Light mode](./docs/screenshots/light.jpg) | ![Dark mode](./docs/screenshots/dark.jpg) |
 
-Screenshots are from the web build (`expo start --web`); the native builds have not been run on a
-device yet.
+Screenshots are from the web build (`expo start --web`).
 
 > **How this was built:** developed with Claude Code as a coding agent; the architecture, the review of every change and the tests are my responsibility.
 
