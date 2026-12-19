@@ -2,9 +2,12 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { createExampleTrip } from '@/bootstrap/example-trip';
+import { useAppServices } from '@/bootstrap/services-context';
+
 import { formatMoney, isCurrencyCode } from '@/shared/lib/money';
 import { useTheme } from '@/shared/theme';
-import { AppText, Button, EmptyState, Icon, SkeletonList, SkyView, useDeferredReady } from '@/shared/ui';
+import { AppText, Button, EmptyState, Icon, notify, SkeletonList, SkyView, useDeferredReady } from '@/shared/ui';
 
 import { type TripSummary, useTrips } from '../hooks/use-trips';
 
@@ -17,6 +20,16 @@ export function TripListScreen() {
   if (trips.status === 'error') throw trips.error;
 
   const openNewTrip = () => router.push('/trips/new');
+  const services = useAppServices();
+  const openExampleTrip = () => {
+    const result = createExampleTrip(services);
+    if (!result.ok) {
+      notify('Could not create the example', 'Try again, or create a trip of your own.');
+      return;
+    }
+    services.haptics.success();
+    router.push({ pathname: '/trips/[tripId]', params: { tripId: result.value.tripId } });
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -40,6 +53,8 @@ export function TripListScreen() {
               message="Create a trip, add your travel companions and start logging shared expenses, even offline."
               actionLabel="Create your first trip"
               onAction={openNewTrip}
+              secondaryLabel="Try an example trip"
+              onSecondary={openExampleTrip}
             />
           }
         />

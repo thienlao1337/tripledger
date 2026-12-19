@@ -1,11 +1,14 @@
 # TripLedger
 
 [![CI](https://github.com/thienlao1337/tripledger/actions/workflows/ci.yml/badge.svg)](https://github.com/thienlao1337/tripledger/actions/workflows/ci.yml)
+[![Web demo](https://github.com/thienlao1337/tripledger/actions/workflows/pages.yml/badge.svg)](https://github.com/thienlao1337/tripledger/actions/workflows/pages.yml)
 
 Offline-first group expense tracker for trips: a React Native (Expo) portfolio project showing
 local-first persistence, a persistent outbox with idempotent replication, Last-Write-Wins conflict
 resolution, exact multi-currency money maths and debt simplification.
 
+- **Live demo in the browser:** https://thienlao1337.github.io/tripledger/ (press "Try an example trip",
+  then open the sync badge to go offline, inject server errors and watch the outbox)
 - **Architecture & design decisions:** [ARCHITECTURE.md](./ARCHITECTURE.md)
 - **Contributor rules:** [CLAUDE.md](./CLAUDE.md)
 
@@ -40,6 +43,7 @@ npm install
 npm run verify      # typecheck + lint + tests
 npx expo run:ios    # or run:android: a development build (expo-sqlite and NetInfo are native modules)
 npx expo start --web   # quickest way to look around: the same app in a browser, on wa-sqlite
+npm run export:pages   # the static build that the Web demo workflow publishes to GitHub Pages
 ```
 
 On the dashboard, the badge in the header opens the **Sync Inspector**. Switch to offline, add a few

@@ -18,6 +18,18 @@ describe('TripListScreen', () => {
     close();
   });
 
+  it('fills an empty app with an example trip and opens it', async () => {
+    const user = userEvent.setup();
+    const test = createTestServices();
+    await renderWithServices(<TripListScreen />, test);
+    await user.press(await screen.findByRole('button', { name: 'Try an example trip' }));
+
+    const [trip] = test.services.trips.listTrips();
+    expect(trip).toMatchObject({ name: 'Weekend in Lisbon', expenseCount: 6 });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/trips/[tripId]', params: { tripId: trip?.id } });
+    test.close();
+  });
+
   it('lists trips with live totals and a pending-sync marker', async () => {
     const test = createTestServices();
     const trip = test.services.trips.createTrip({ name: 'Kyiv', baseCurrency: 'UAH', ownerName: 'Olena' });

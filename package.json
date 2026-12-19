@@ -42,6 +42,7 @@
     "@types/react": "~19.3.0",
     "babel-plugin-inline-import": "^3.0.0",
     "better-sqlite3": "^13.2.0",
+    "coi-serviceworker": "0.1.7",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
@@ -64,7 +65,8 @@
     "db:check": "drizzle-kit check",
     "verify": "npm run typecheck && npm run lint && npm test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "export:pages": "node scripts/export-pages.mjs"
   },
   "private": true
 }
