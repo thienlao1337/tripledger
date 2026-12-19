@@ -32,7 +32,7 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={segment.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             onPress={() => onChange(segment.value)}
             style={({ pressed }) => [
               styles.segment,

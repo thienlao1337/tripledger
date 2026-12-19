@@ -60,6 +60,8 @@ export default function TripRoute() {
       <Stack.Screen
         options={{
           title: '',
+          // The trip name is the page heading below; an empty title would still render an empty <h1> on web.
+          headerTitle: () => null,
           headerTransparent: true,
           headerStyle: { backgroundColor: 'transparent' },
           headerTintColor: '#FFFFFF',

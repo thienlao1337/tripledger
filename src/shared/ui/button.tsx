@@ -43,7 +43,9 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      // aria-* rather than accessibilityState: react-native-web maps only these to the DOM.
+      aria-disabled={isDisabled}
+      aria-busy={loading}
       disabled={isDisabled}
       hitSlop={size === 'small' ? 6 : 0}
       {...rest}
@@ -60,7 +62,8 @@ export function Button({
       ]}
     >
       <View style={styles.content}>
-        {loading ? <ActivityIndicator size="small" color={ink} /> : null}
+        {/* Decorative: the button itself reports `busy`, so the spinner is hidden from screen readers. */}
+        {loading ? <ActivityIndicator size="small" color={ink} aria-hidden /> : null}
         {icon && !loading ? <Icon name={icon} size={size === 'small' ? 15 : 17} color={ink} /> : null}
         <AppText variant="label" tone={tone} numberOfLines={1}>
           {title}

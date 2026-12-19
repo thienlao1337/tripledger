@@ -77,7 +77,7 @@ export default function RootLayout() {
               }}
             >
               <Stack.Screen name="index" options={{ title: 'Trips', headerLargeTitleEnabled: true }} />
-              <Stack.Screen name="trips/[tripId]/index" options={{ title: '' }} />
+              <Stack.Screen name="trips/[tripId]/index" options={{ title: '', headerTitle: () => null }} />
               <Stack.Screen
                 name="trips/new"
                 options={{ title: 'New trip', presentation: 'modal', headerLeft: closeButton, headerRight: () => null }}

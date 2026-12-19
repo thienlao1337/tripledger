@@ -17,7 +17,8 @@ export function Chip({ label, selected, onPress, role = 'radio' }: ChipProps) {
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
+      // Radios and checkboxes report `checked`; react-native-web only maps the aria-* form to the DOM.
+      aria-checked={selected}
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={4}
