@@ -24,7 +24,9 @@ describe('accessibility state of shared controls', () => {
       { value: 'a', label: 'Expenses' },
       { value: 'b', label: 'Balances' },
     ] as const;
-    await render(<SegmentedControl segments={segments} value="b" onChange={() => {}} />);
+    await render(
+      <SegmentedControl segments={segments} value="b" onChange={() => {}} accessibilityLabel="Trip sections" />,
+    );
     expect(screen.getByRole('tab', { name: 'Balances' })).toBeSelected();
     expect(screen.getByRole('tab', { name: 'Expenses' })).not.toBeSelected();
   });
