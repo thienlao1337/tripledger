@@ -32,7 +32,7 @@ export function Avatar({ name, seed, size = 40, ringColor }: AvatarProps) {
         ringColor ? { borderWidth: 2, borderColor: ringColor } : null,
       ]}
     >
-      <AppText variant="label" tone="onControl" style={{ fontSize: Math.round(size * 0.38) }}>
+      <AppText variant="label" tone="onSky" style={{ fontSize: Math.round(size * 0.38) }}>
         {initials}
       </AppText>
     </View>

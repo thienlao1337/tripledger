@@ -10,7 +10,7 @@ import { type SyncBadge, useSyncBadge } from '../hooks/use-sync-badge';
 export function SyncBadgeButton({ variant = 'control' }: { variant?: 'control' | 'glass' }) {
   const badge = useSyncBadge();
   const { colors, radius, spacing } = useTheme();
-  const background = variant === 'glass' ? 'rgba(24, 25, 29, 0.55)' : colors.control;
+  const background = variant === 'glass' ? 'rgba(16, 20, 24, 0.5)' : INVERSE_SURFACE;
   const dot = dotColor(badge, colors);
   return (
     <Pressable
@@ -22,14 +22,14 @@ export function SyncBadgeButton({ variant = 'control' }: { variant?: 'control' |
       style={({ pressed }) => [
         styles.pill,
         {
-          backgroundColor: pressed ? colors.controlPressed : background,
-          borderRadius: radius.sm,
+          backgroundColor: pressed ? INVERSE_SURFACE_PRESSED : background,
+          borderRadius: radius.pill,
           paddingHorizontal: spacing.md,
         },
       ]}
     >
       <View style={[styles.dot, { backgroundColor: dot }]} />
-      <AppText variant="caption" tone="onControl" numberOfLines={1}>
+      <AppText variant="caption" tone="onSky" numberOfLines={1}>
         {badge.label}
       </AppText>
     </Pressable>
@@ -50,8 +50,11 @@ function dotColor(badge: SyncBadge, colors: ReturnType<typeof useTheme>['colors'
   }
 }
 
+const INVERSE_SURFACE = '#2E3135';
+const INVERSE_SURFACE_PRESSED = '#44474E';
+
 const styles = StyleSheet.create({
-  // The badge is always graphite, so its dot colours are fixed (the dark palette's).
+  // The badge is always dark (glass or the M3 inverse surface), so its dot colours are fixed.
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

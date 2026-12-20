@@ -30,14 +30,14 @@ export function YourBalanceHero({ tripId, baseCurrency, selfParticipantId, onSet
 
   return (
     <View style={{ gap: spacing.xs }}>
-      <AppText variant="label" tone="onControl">
+      <AppText variant="label" tone="onSky">
         {lead}
       </AppText>
-      <AppText variant="display" tone="onControl" style={styles.amount}>
+      <AppText variant="display" tone="onSky" style={styles.amount}>
         {net === 0 ? formatMoney(0, baseCurrency) : formatMoney(Math.abs(net), baseCurrency)}
       </AppText>
       <View style={[styles.row, { gap: spacing.md, marginTop: spacing.sm }]}>
-        <AppText variant="caption" tone="onControl" style={styles.grow}>
+        <AppText variant="caption" tone="onSky" style={styles.grow}>
           {detail}
         </AppText>
         {transfers.length > 0 ? <Button title="Settle up" size="small" onPress={onSettleUp} /> : null}

@@ -283,6 +283,6 @@ function orderedCurrencies(base: CurrencyCode, selected: CurrencyCode): Currency
 }
 
 const styles = StyleSheet.create({
-  amountInput: { fontSize: 28, fontWeight: '600' },
+  amountInput: { fontSize: 28, fontWeight: '500' },
   shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

@@ -667,7 +667,8 @@ opens the link offline, comes back online, pulls, and both converge on the same 
 
 ### Visual language
 
-Graphite panels and compact graphite controls over soft dusk gradients (see `docs/screenshots`).
+Material 3 surfaces and blue pill controls over soft dusk gradients (see `docs/screenshots`). The
+palette, type and shapes match the KeyVault 2FA Android app, so the projects read as one family.
 All values are tokens in `shared/theme/tokens.ts`; components never hard-code a colour.
 
 - **Every trip has its own sky.** `skyFor(tripId)` picks one of six dusk gradients with a stable
@@ -678,11 +679,11 @@ All values are tokens in `shared/theme/tokens.ts`; components never hard-code a 
   every height text can occupy and fails below 4.5:1, so a palette tweak cannot quietly break it.
 - **One bold element per screen:** the trip's balance in large tabular figures on its sky.
   Everything else is quiet: sentence-case section titles, no borders, rows as soft panels.
-- **Controls** are graphite in both modes (`control`), with bold labels. The chosen chip or tab
-  uses `selected`, which inverts in dark mode, because graphite on graphite was invisible.
+- **Controls** are filled with the M3 primary (`control`): blue in light mode, pale blue with dark
+  ink in dark mode. Buttons and tabs are pills; the chosen chip or tab uses the tonal `selected`.
 - **The most common action is a composer bar** ("Add an expense…") at the bottom of the trip,
   like a comment field. A coral dot means "not synced yet" wherever it appears.
-- **Type:** Mulish (400/600/700/800) loaded under one family name; **icons:** `expo-symbols`
+- **Type:** Roboto (400/500/700) loaded under one family name, weights as in Material 3; **icons:** `expo-symbols`
   (SF Symbols on iOS, Material Symbols on Android and web) behind one semantic `Icon` name.
 
 ---

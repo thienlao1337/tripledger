@@ -10,12 +10,12 @@ type IconButtonProps = {
   accessibilityLabel: string;
   accessibilityHint?: string;
   onPress: () => void;
-  /** `glass` sits on a sky (translucent graphite); `control` on a panel. */
+  /** `glass` sits on a sky (translucent, white icon); `control` is a filled button on a panel. */
   variant?: 'control' | 'glass';
   size?: number;
 };
 
-/** Round graphite button, as in the floating action rail of the reference design. */
+/** Round icon button: filled with the primary colour, or glass over a sky. */
 export function IconButton({
   icon,
   accessibilityLabel,
@@ -25,7 +25,8 @@ export function IconButton({
   size = 44,
 }: IconButtonProps) {
   const { colors } = useTheme();
-  const background = variant === 'glass' ? 'rgba(24, 25, 29, 0.55)' : colors.control;
+  const glass = variant === 'glass';
+  const background = glass ? GLASS : colors.control;
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,14 +40,17 @@ export function IconButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: pressed ? colors.controlPressed : background,
+          backgroundColor: pressed ? (glass ? GLASS_PRESSED : colors.controlPressed) : background,
         },
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.42)} color={colors.onControl} />
+      <Icon name={icon} size={Math.round(size * 0.42)} color={glass ? '#FFFFFF' : colors.onControl} />
     </Pressable>
   );
 }
+
+const GLASS = 'rgba(16, 20, 24, 0.5)';
+const GLASS_PRESSED = 'rgba(16, 20, 24, 0.68)';
 
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center' },

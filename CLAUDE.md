@@ -42,8 +42,8 @@ npx expo start --clear       # clear Metro cache if a migration .sql was edited 
 ## Design rules
 
 - Colours, radii and type come from `@/shared/theme` (`useTheme()` tokens). Fixed colours are only
-  for things drawn over a sky or a graphite control, which look the same in both modes: white text,
-  the glass buttons, shadows and the sync badge's status dots.
+  for things drawn over a sky or glass, which look the same in both modes: white text (`tone="onSky"`),
+  the glass buttons, the sync badge, shadows and the badge's status dots.
 - White text goes only on a sky: `sky.test.ts` checks every sky against WCAG AA; keep it green when
   adding a sky or changing the scrim.
 - Confirm destructive actions with `confirmAction` / `notify` from `@/shared/ui`, never `Alert.alert`

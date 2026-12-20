@@ -89,7 +89,7 @@ function TripCard({ trip }: { trip: TripSummary }) {
         {trip.syncState === 'PENDING' ? (
           <View accessibilityLabel="Not synced yet" style={[styles.pendingDot, { backgroundColor: colors.pending }]} />
         ) : null}
-        <AppText variant="title" tone="onControl" numberOfLines={2}>
+        <AppText variant="title" tone="onSky" numberOfLines={2}>
           {trip.name}
         </AppText>
       </SkyView>

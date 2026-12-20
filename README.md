@@ -16,7 +16,8 @@ resolution, exact multi-currency money maths and debt simplification.
 | ------------------------------------------- | ----------------------------------------- |
 | ![Light mode](./docs/screenshots/light.jpg) | ![Dark mode](./docs/screenshots/dark.jpg) |
 
-Screenshots are from the web build (`expo start --web`).
+Screenshots are from the web build (`expo start --web`). The look (Material 3 colours, Roboto, pill
+buttons) is shared with my Android app [KeyVault 2FA](https://github.com/thienlao1337/keyvault-2fa).
 
 > **How this was built:** developed with Claude Code as a coding agent; the architecture, the review of every change and the tests are my responsibility.
 
@@ -33,7 +34,7 @@ Screenshots are from the web build (`expo start --web`).
 ## Stack
 
 Expo SDK 58 · Expo Router · TypeScript (strict) · expo-sqlite + Drizzle ORM (versioned migrations) ·
-Zustand · Zod · NetInfo · expo-haptics · expo-linking · expo-crypto · expo-symbols · expo-font (Mulish) ·
+Zustand · Zod · NetInfo · expo-haptics · expo-linking · expo-crypto · expo-symbols · expo-font (Roboto) ·
 Jest · React Native Testing Library
 
 ## Getting started
