@@ -11,13 +11,12 @@ export type TextTone =
   | 'negative'
   | 'warning'
   | 'inverse'
-  /** On filled controls (primary buttons, icon buttons). */
+  /** White: on graphite controls and on trip skies, in both modes. */
   | 'onControl'
-  | 'onSelected'
-  /** White: on trip skies and glass, in both modes. */
-  | 'onSky';
+  | 'onControlMuted'
+  | 'onSelected';
 
-const TONE_COLOR: Record<Exclude<TextTone, 'onSky'>, keyof ColorPalette> = {
+const TONE_COLOR: Record<Exclude<TextTone, 'onControlMuted'>, keyof ColorPalette> = {
   primary: 'textPrimary',
   secondary: 'textSecondary',
   accent: 'accent',
@@ -28,7 +27,7 @@ const TONE_COLOR: Record<Exclude<TextTone, 'onSky'>, keyof ColorPalette> = {
   onControl: 'onControl',
   onSelected: 'onSelected',
 };
-const ON_SKY = '#FFFFFF';
+const ON_CONTROL_MUTED = 'rgba(255, 255, 255, 0.8)';
 
 type AppTextProps = TextProps & { variant?: TextVariant; tone?: TextTone; align?: 'left' | 'center' | 'right' };
 
@@ -41,7 +40,7 @@ export function AppText({ variant = 'body', tone = 'primary', align, style, ...r
       {...rest}
       style={[
         typography[variant],
-        { color: tone === 'onSky' ? ON_SKY : colors[TONE_COLOR[tone]] },
+        { color: tone === 'onControlMuted' ? ON_CONTROL_MUTED : colors[TONE_COLOR[tone]] },
         align && { textAlign: align },
         styles.base,
         style,

@@ -17,7 +17,7 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
 };
 
 /**
- * Pill buttons with medium-weight labels, as in Material 3. `primary` is the filled control in both
+ * Compact graphite buttons with bold labels. `primary` is the graphite control in both
  * modes; `secondary` is a quiet filled button; `ghost` is text only.
  */
 export function Button({
@@ -53,7 +53,7 @@ export function Button({
         styles.base,
         {
           backgroundColor: pressed ? pressedBackground : background,
-          borderRadius: radius.pill,
+          borderRadius: radius.sm,
           paddingHorizontal: size === 'small' ? spacing.md : spacing.lg + 2,
           minHeight: size === 'small' ? 36 : 48,
           opacity: isDisabled ? 0.45 : 1,

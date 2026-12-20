@@ -26,7 +26,7 @@ const TABS: readonly { value: Tab; label: string }[] = [
 const PANEL_OVERLAP = 28;
 
 /**
- * Trip dashboard: the trip's sky with your balance, a surface panel with the trip's
+ * Trip dashboard: the trip's sky with your balance, a graphite panel with the trip's
  * sections, and the "add an expense" bar. Composes the expenses, settlements, trips and
  * invites features.
  */
@@ -77,7 +77,7 @@ export default function TripRoute() {
           gap: spacing.lg,
         }}
       >
-        <AppText variant="title" tone="onSky" accessibilityRole="header" numberOfLines={2}>
+        <AppText variant="title" tone="onControl" accessibilityRole="header" numberOfLines={2}>
           {row.name}
         </AppText>
         <YourBalanceHero

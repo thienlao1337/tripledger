@@ -12,13 +12,14 @@ import { SyncBadgeButton } from '@/features/sync-inspector/ui/sync-badge-button'
 import { FONT_FAMILY, palettes } from '@/shared/theme';
 import { Button, FatalErrorScreen } from '@/shared/ui';
 
-const ROBOTO: FontFamilyDefinition[] = [
+const MULISH: FontFamilyDefinition[] = [
   {
     fontFamily: FONT_FAMILY,
     fontDefinitions: [
-      { path: require('@expo-google-fonts/roboto/400Regular/Roboto_400Regular.ttf'), weight: 400, style: 'normal' },
-      { path: require('@expo-google-fonts/roboto/500Medium/Roboto_500Medium.ttf'), weight: 500, style: 'normal' },
-      { path: require('@expo-google-fonts/roboto/700Bold/Roboto_700Bold.ttf'), weight: 700, style: 'normal' },
+      { path: require('@expo-google-fonts/mulish/400Regular/Mulish_400Regular.ttf'), weight: 400, style: 'normal' },
+      { path: require('@expo-google-fonts/mulish/600SemiBold/Mulish_600SemiBold.ttf'), weight: 600, style: 'normal' },
+      { path: require('@expo-google-fonts/mulish/700Bold/Mulish_700Bold.ttf'), weight: 700, style: 'normal' },
+      { path: require('@expo-google-fonts/mulish/800ExtraBold/Mulish_800ExtraBold.ttf'), weight: 800, style: 'normal' },
     ],
   },
 ];
@@ -39,7 +40,7 @@ export default function RootLayout() {
     SplashScreen.hideAsync();
   }, []);
   // A font that fails to load falls back to the system font: never block the app on it.
-  const [fontsLoaded, fontError] = useFonts(ROBOTO);
+  const [fontsLoaded, fontError] = useFonts(MULISH);
   if (!fontsLoaded && !fontError) return null;
 
   return (
@@ -69,8 +70,8 @@ export default function RootLayout() {
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: colors.background },
                 headerTintColor: colors.textPrimary,
-                headerTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: '500' },
-                headerLargeTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: '500' },
+                headerTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: '800' },
+                headerLargeTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: '800' },
                 headerRight: () => <SyncBadgeButton />,
                 contentStyle: { backgroundColor: colors.background },
               }}

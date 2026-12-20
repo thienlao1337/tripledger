@@ -36,7 +36,7 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(segment.value)}
             style={({ pressed }) => [
               styles.segment,
-              { borderRadius: radius.pill, paddingHorizontal: spacing.lg },
+              { borderRadius: radius.sm, paddingHorizontal: spacing.lg },
               { backgroundColor: selected ? colors.selected : pressed ? colors.surfaceMuted : 'transparent' },
             ]}
           >

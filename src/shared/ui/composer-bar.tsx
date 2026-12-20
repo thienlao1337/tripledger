@@ -24,18 +24,18 @@ export function ComposerBar({ placeholder, accessibilityLabel, onPress }: Compos
         style={({ pressed }) => [
           styles.bar,
           {
-            backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
-            borderRadius: radius.pill,
+            backgroundColor: pressed ? colors.controlPressed : colors.control,
+            borderRadius: radius.lg,
             paddingLeft: spacing.lg,
             paddingRight: spacing.sm,
           },
         ]}
       >
-        <AppText tone="secondary" numberOfLines={1} style={styles.grow}>
+        <AppText tone="onControlMuted" numberOfLines={1} style={styles.grow}>
           {placeholder}
         </AppText>
-        <View style={[styles.plus, { backgroundColor: colors.control }]}>
-          <Icon name="plus" size={18} color={colors.onControl} />
+        <View style={[styles.plus, { backgroundColor: colors.accent }]}>
+          <Icon name="plus" size={18} color={colors.textInverse} />
         </View>
       </Pressable>
     </View>
@@ -48,8 +48,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 56,
     gap: 12,
-    boxShadow: '0 6px 20px rgba(16, 20, 24, 0.22)',
+    boxShadow: '0 8px 24px rgba(15, 16, 20, 0.28)',
   },
   grow: { flex: 1 },
-  plus: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
