@@ -3,7 +3,8 @@ FROM node:22-slim AS build
 WORKDIR /app
 ENV EXPO_NO_TELEMETRY=1 CI=1
 COPY package.json package-lock.json ./
-RUN npm ci
+# No install scripts: the only native package, better-sqlite3, is for the tests and would need a compiler.
+RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run server:build && npm run export:web
 
