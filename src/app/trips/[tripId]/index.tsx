@@ -52,7 +52,7 @@ export default function TripRoute() {
     );
   }
   const baseCurrency = row.baseCurrency;
-  const self = participants.data.find((p) => p.kind === 'SELF') ?? null;
+  const self = participants.data.find((p) => p.isSelf) ?? null;
   const addExpense = () => router.push({ pathname: '/trips/[tripId]/expenses/new', params: { tripId } });
 
   return (
@@ -112,7 +112,7 @@ export default function TripRoute() {
             tripId={tripId}
             onTripDeleted={() => router.replace('/')}
             renderAction={(person) =>
-              person.kind === 'SELF' ? null : (
+              person.isSelf || person.kind === 'SELF' ? null : (
                 <InviteButton tripId={tripId} tripName={row.name} name={person.displayName} />
               )
             }

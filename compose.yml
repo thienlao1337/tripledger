@@ -1,0 +1,25 @@
+# The whole thing: PostgreSQL, the sync server and the web app on http://localhost:8787
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tripledger
+      POSTGRES_PASSWORD: tripledger # reachable only inside this network
+      POSTGRES_DB: tripledger
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U tripledger]
+      interval: 2s
+      retries: 30
+
+  server:
+    build: { context: ., dockerfile: server/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://tripledger:tripledger@db:5432/tripledger
+    ports: ['8787:8787']
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  data:

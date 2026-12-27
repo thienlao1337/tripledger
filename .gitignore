@@ -44,3 +44,6 @@ example
 
 # test coverage
 coverage/
+
+# sync server bundle
+server/dist/

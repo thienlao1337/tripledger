@@ -1,11 +1,11 @@
 import * as Linking from 'expo-linking';
-import { Share } from 'react-native';
 
 import { useAppServices } from '@/bootstrap/services-context';
+import { shareText } from '@/core/platform/share-text';
 
 import { joinLinkQuery } from '../domain/join-link';
 
-/** Builds and shares `tripledger://join?tripId=…&name=…` for one invitee. */
+/** Builds and shares `tripledger://join?tripId=…&name=…` (on web: `https://…/join?…`) for one invitee. */
 export function useInviteLink(tripId: string) {
   const { haptics } = useAppServices();
   const linkFor = (name: string) => {
@@ -14,10 +14,11 @@ export function useInviteLink(tripId: string) {
   };
   return {
     linkFor,
-    share: async (name: string, tripName: string) => {
+    /** `copied`: there was no share sheet, so the message is on the clipboard. */
+    share: (name: string, tripName: string) => {
       const url = linkFor(name);
       haptics.selection();
-      await Share.share({ message: `${name}, join "${tripName}" on TripLedger: ${url}`, url });
+      return shareText(`${name}, join "${tripName}" on TripLedger: ${url}`, url);
     },
   };
 }

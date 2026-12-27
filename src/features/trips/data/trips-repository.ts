@@ -7,7 +7,9 @@ import type { DbExecutor } from '@/core/db/types';
 import { recordMutation } from '@/core/sync/record-mutation';
 import { ok, type Result } from '@/shared/lib/result';
 
+import { findOwnParticipant } from '../domain/own-participant';
 import { CreateTripInputSchema, normalizeName, ParticipantNameSchema, TripNameSchema } from '../domain/trip-schema';
+import { getRememberedParticipant, rememberOwnParticipant } from './own-participants';
 
 export type TripError =
   | { readonly code: 'VALIDATION'; readonly issues: readonly { path: string; message: string }[] }
@@ -27,6 +29,9 @@ export type TripSummary = {
   /** Spending only (settlements excluded), trip base currency. */
   readonly totalSpentMinor: number;
 };
+
+/** `isSelf`: this is the person holding this phone. */
+export type TripMember = ParticipantRow & { readonly isSelf: boolean };
 
 export type TripsRepository = ReturnType<typeof createTripsRepository>;
 
@@ -62,6 +67,7 @@ export function createTripsRepository(ctx: RepositoryContext) {
         recordMutation(tx, mutation(), 'TRIP', tripId, 'CREATE');
         insertParticipant(tx, { id: selfParticipantId, tripId, displayName: ownerName, kind: 'SELF' }, stamp());
         recordMutation(tx, mutation(), 'PARTICIPANT', selfParticipantId, 'CREATE');
+        rememberOwnParticipant(tx, tripId, selfParticipantId);
         for (const displayName of otherNames) {
           const participantId = ctx.ids.next();
           insertParticipant(tx, { id: participantId, tripId, displayName, kind: 'LOCAL' }, stamp());
@@ -115,15 +121,20 @@ export function createTripsRepository(ctx: RepositoryContext) {
       });
     },
 
-    /** Deep-link join: reuse an active participant with the same name, otherwise add an INVITED one. */
+    /**
+     * Deep-link join: reuse an active participant with the same name, otherwise add an INVITED one.
+     * The first join also says who this phone's owner is; opening someone else's link later (say,
+     * to check it) does not change that.
+     */
     joinTrip(tripId: string, displayName: string): Result<{ participantId: string; created: boolean }, TripError> {
       const parsed = ParticipantNameSchema.safeParse(displayName);
       if (!parsed.success) return validationError(parsed.error.issues);
       return write<{ participantId: string; created: boolean }>((tx) => {
         if (!activeTrip(tx, tripId)) return failWith({ code: 'TRIP_NOT_FOUND' });
         const existing = findActiveByName(tx, tripId, parsed.data);
-        if (existing) return ok({ participantId: existing.id, created: false });
-        const participantId = ctx.ids.next();
+        const participantId = existing?.id ?? ctx.ids.next();
+        if (getRememberedParticipant(tx, tripId) === null) rememberOwnParticipant(tx, tripId, participantId);
+        if (existing) return ok({ participantId, created: false });
         insertParticipant(tx, { id: participantId, tripId, displayName: parsed.data, kind: 'INVITED' }, stamp());
         recordMutation(tx, mutation(), 'PARTICIPANT', participantId, 'CREATE');
         return ok({ participantId, created: true });
@@ -212,13 +223,15 @@ export function createTripsRepository(ctx: RepositoryContext) {
       return activeTrip(ctx.db, tripId);
     },
 
-    listParticipants(tripId: string): ParticipantRow[] {
-      return ctx.db
+    listParticipants(tripId: string): TripMember[] {
+      const everyone = ctx.db
         .select()
         .from(participants)
-        .where(and(eq(participants.tripId, tripId), isNull(participants.deletedAt)))
+        .where(eq(participants.tripId, tripId))
         .orderBy(asc(participants.createdAt), asc(participants.id))
         .all();
+      const own = findOwnParticipant(everyone, getRememberedParticipant(ctx.db, tripId));
+      return everyone.filter((p) => p.deletedAt === null).map((p) => ({ ...p, isSelf: p.id === own?.id }));
     },
   };
 }

@@ -15,7 +15,11 @@ type PeoplePanelProps = {
   onTripDeleted: () => void;
 };
 
-const KIND_LABEL: Record<Participant['kind'], string> = { SELF: 'You', LOCAL: 'Added here', INVITED: 'Joined by link' };
+const KIND_LABEL: Record<Participant['kind'], string> = {
+  SELF: 'Created the trip',
+  LOCAL: 'Added here',
+  INVITED: 'Joined by link',
+};
 
 export function PeoplePanel({ tripId, renderAction, onTripDeleted }: PeoplePanelProps) {
   const participants = useParticipants(tripId);
@@ -110,12 +114,12 @@ export function PeoplePanel({ tripId, renderAction, onTripDeleted }: PeoplePanel
               <View style={[styles.grow, { gap: spacing.xxs }]}>
                 <AppText variant="label">{participant.displayName}</AppText>
                 <AppText variant="caption" tone="secondary">
-                  {KIND_LABEL[participant.kind]}
+                  {participant.isSelf ? 'You' : KIND_LABEL[participant.kind]}
                 </AppText>
                 <PendingBadge visible={participant.syncState === 'PENDING'} />
               </View>
               {renderAction?.(participant)}
-              {participant.kind === 'SELF' ? null : (
+              {participant.isSelf || participant.kind === 'SELF' ? null : (
                 <Button title="Remove" variant="ghost" size="small" onPress={() => void confirmRemove(participant)} />
               )}
             </View>

@@ -10,7 +10,7 @@ type Person = {
 };
 
 export type DuplicateGroup<P extends Person> = {
-  /** The one that stays: this device's own participant, else the first one added. */
+  /** The one that stays: the trip's creator, else the first one added. */
   readonly keep: P;
   readonly duplicates: readonly P[];
 };

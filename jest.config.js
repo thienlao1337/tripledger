@@ -13,11 +13,13 @@ function sqlAwareTransform(preset) {
 }
 
 /**
- * Two layers of tests, one runner:
+ * Three layers of tests, one runner:
  * - `core`: pure domain logic + SQLite integration tests. Runs in Node against
  *   better-sqlite3 using the exact migrations shipped to devices.
  * - `ui`: component tests (jest-expo iOS preset + React Native Testing Library) that
  *   render real screens over the same real SQLite stack (see createTestServices).
+ * - `server`: the sync server on PostgreSQL. In-process PGlite by default; a real server when
+ *   TEST_DATABASE_URL is set (CI does, so locking is tested with real concurrency).
  *
  * @type {import('jest').Config}
  */
@@ -37,6 +39,15 @@ module.exports = {
       moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
       setupFilesAfterEnv: ['<rootDir>/jest/ui-setup.js'],
       transform: sqlAwareTransform(iosPreset),
+    },
+    {
+      displayName: 'server',
+      preset: 'jest-expo/node',
+      testMatch: ['<rootDir>/server/**/*.test.ts'],
+      moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+      transform: sqlAwareTransform(nodePreset),
+      // Hono ships ES modules only.
+      transformIgnorePatterns: ['/node_modules/(?!(hono|@hono)/)'],
     },
   ],
 };

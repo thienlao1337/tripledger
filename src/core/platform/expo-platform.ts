@@ -7,24 +7,34 @@ export type NetworkMonitor = {
   subscribe(listener: (connected: boolean) => void): () => void;
 };
 
-// On web NetInfo probes reachability by fetching `/`. When the app is hosted under a sub-path
-// (the GitHub Pages demo lives at /tripledger/) that URL is someone else's page or a 404, so the
-// probe reports "no internet" forever. The browser's own online/offline events are enough there.
-const probesReachability = Platform.OS !== 'web';
-if (!probesReachability) {
-  NetInfo.configure({ reachabilityShouldRun: () => false });
-}
-
-export const netInfoMonitor: NetworkMonitor = {
+const netInfo: NetworkMonitor = {
   subscribe(listener) {
     return NetInfo.addEventListener((state) => {
       // `isInternetReachable` is null while unknown: trust `isConnected` until it resolves.
-      // Without the probe NetInfo reports it as false, so it means nothing on web.
-      const reachable = !probesReachability || state.isInternetReachable !== false;
-      listener(state.isConnected === true && reachable);
+      listener(state.isConnected === true && state.isInternetReachable !== false);
     });
   },
 };
+
+/**
+ * NetInfo is the wrong tool on web: it probes reachability by fetching `/` (someone else's page when
+ * the app is hosted under a sub-path), and in Chromium it only listens to `navigator.connection`,
+ * which may stay silent when the network goes away. The browser's own events say what we need.
+ */
+const browserEvents: NetworkMonitor = {
+  subscribe(listener) {
+    const report = () => listener(navigator.onLine);
+    report();
+    window.addEventListener('online', report);
+    window.addEventListener('offline', report);
+    return () => {
+      window.removeEventListener('online', report);
+      window.removeEventListener('offline', report);
+    };
+  },
+};
+
+export const networkMonitor: NetworkMonitor = Platform.OS === 'web' ? browserEvents : netInfo;
 
 /** Fires when the app returns to the foreground. */
 export function onForeground(listener: () => void): () => void {

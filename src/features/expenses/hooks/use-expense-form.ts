@@ -48,7 +48,7 @@ export function useExpenseForm({ tripId, expenseId }: Options) {
     return newExpenseDraft({
       participantIds: people.map((p) => p.id),
       baseCurrency,
-      payerId: people.find((p) => p.kind === 'SELF')?.id ?? people[0]?.id ?? null,
+      payerId: people.find((p) => p.isSelf)?.id ?? people[0]?.id ?? null,
       today: toCalendarDate(new Date(now())),
     });
   });

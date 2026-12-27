@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 
 execFileSync('npx', ['expo', 'export', '--platform', 'web', '--clear'], {
   stdio: 'inherit',
-  env: { ...process.env, GITHUB_PAGES: '1' },
+  env: { ...process.env, WEB_BUILD: 'pages' },
 });
 
 copyFileSync(require.resolve('coi-serviceworker/coi-serviceworker.min.js'), 'dist/coi-serviceworker.js');

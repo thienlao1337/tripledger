@@ -54,8 +54,11 @@ export function createTestClient(options: {
   /** Overrides `server.remote`, e.g. a server with custom fault hooks. */
   remote?: RemoteApi;
   pullPageSize?: number;
+  pendingJoins?: () => readonly string[];
+  /** Reuses another client's database: the same phone after an app restart. */
+  database?: TestDatabase;
 }) {
-  const database = createTestDatabase();
+  const database = options.database ?? createTestDatabase();
   seedBundledRates(database.db);
   const network = { online: true };
   const timers: { at: number; run: () => void }[] = [];
@@ -74,6 +77,8 @@ export function createTestClient(options: {
         ...(options.pullPageSize === undefined ? {} : { pullPageSize: options.pullPageSize }),
         now: () => options.time.value,
         deviceId: options.deviceId,
+        nextId: ctx.ids.next,
+        ...(options.pendingJoins === undefined ? {} : { pendingJoins: options.pendingJoins }),
         isOnline: () => network.online,
         random: () => 1, // upper bound of the jitter: deterministic backoff
         setTimer: (run, ms) => {

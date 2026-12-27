@@ -12,7 +12,7 @@ import {
 
 /**
  * Snapshot schemas: the replicated shape of each aggregate. Used for the outbox payload,
- * the wire protocol and the simulated server. Validated with Zod wherever they cross a
+ * the wire protocol, the simulated server and the real one (`server/`). Validated with Zod wherever they cross a
  * trust boundary (dequeued from disk, received from the network).
  * Local-only bookkeeping (`sync_state`, `server_updated_at`) is never part of a snapshot.
  */
@@ -129,7 +129,12 @@ export type PushAccepted = {
   readonly serverUpdatedAt: number;
 };
 
-export type PushRejectionReason = 'INVALID_PAYLOAD' | 'MISSING_PARENT';
+/**
+ * FORBIDDEN: this device never joined the trip. LIMIT_EXCEEDED: the trip is full.
+ * The simulator only ever answers with the first two.
+ */
+export const PUSH_REJECTION_REASONS = ['INVALID_PAYLOAD', 'MISSING_PARENT', 'FORBIDDEN', 'LIMIT_EXCEEDED'] as const;
+export type PushRejectionReason = (typeof PUSH_REJECTION_REASONS)[number];
 
 export type PushRejected = {
   /** Permanent: retrying the same payload can never succeed. */
@@ -152,6 +157,14 @@ export type PullResult = {
 export type RemoteRate = { readonly baseCurrency: string; readonly quoteCurrency: string; readonly rate: string };
 
 export interface RemoteApi {
+  /**
+   * Makes sure this device is known to the server and returns the server's identity. The engine
+   * calls it first in every run: an identity it has not seen means "a different (or wiped)
+   * server", which must receive everything this device holds.
+   */
+  connect(): Promise<string>;
+  /** Asks for access to a trip by its id (from an invite link). False: the server has no such trip. */
+  joinTrip(tripId: string): Promise<boolean>;
   push(mutation: OutboundMutation): Promise<PushResult>;
   pull(cursor: string | null, limit: number): Promise<PullResult>;
   /** The server's current copy of one entity, or null if it never received it. Used by "Discard". */

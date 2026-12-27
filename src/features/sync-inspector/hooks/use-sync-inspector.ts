@@ -6,6 +6,7 @@ import type { SyncEntityType } from '@/core/db/enums';
 import { useDbQuery } from '@/core/db/use-db-query';
 import type { DiscardError } from '@/core/sync/discard';
 import { listEntries, retryFailed } from '@/core/sync/outbox';
+import type { ServerEntity } from '@/core/sync/simulated-remote/simulated-remote-api';
 
 export type OutboxEntry = ReturnType<typeof listEntries>[number];
 export type { DiscardError };
@@ -27,20 +28,26 @@ export function describeDiscardError(error: DiscardError): string {
       return 'The server’s copy refers to something this device has not downloaded yet. Sync, then discard again.';
   }
 }
-export type { ServerEntity } from '@/core/sync/simulated-remote/simulated-remote-api';
+export type { ServerEntity };
+
+const NO_ENTITIES: readonly ServerEntity[] = [];
+const neverChanges = () => () => undefined;
 
 /**
  * Everything the Sync Inspector drawer shows and does: the raw `sync_queue` table (live),
- * the simulated server's state, engine status and the demo knobs.
+ * the simulated server's state (demo mode only), engine status and the demo knobs.
  */
 export function useSyncInspector() {
   const services = useAppServices();
-  const { changes, db, engine, remote, syncStatus, demoSettings, updateDemoSettings, haptics } = services;
+  const { changes, db, engine, simulator, serverUrl, syncStatus, demoSettings, updateDemoSettings, haptics } = services;
   const status = useStore(syncStatus);
   const settings = useStore(demoSettings);
   const outbox = useDbQuery(changes, () => listEntries(db), ['sync_queue'], 'all');
   // The server lives in its own database file and notifies on change.
-  const serverEntities = useSyncExternalStore(remote.subscribe, remote.getEntitiesSnapshot);
+  const serverEntities = useSyncExternalStore(
+    simulator?.subscribe ?? neverChanges,
+    simulator?.getEntitiesSnapshot ?? (() => NO_ENTITIES),
+  );
 
   const syncNow = () => {
     haptics.selection();
@@ -52,6 +59,8 @@ export function useSyncInspector() {
     status,
     settings,
     outbox,
+    /** Null in demo mode, where the server runs inside the app and the knobs below apply. */
+    serverUrl,
     serverEntities,
     syncNow,
     setSimulateOffline: (simulateOffline: boolean) => updateDemoSettings({ simulateOffline }),
@@ -74,7 +83,7 @@ export function useSyncInspector() {
     },
     /** Demo: another device edits this entity on the server; the next pull shows LWW. */
     simulateEditElsewhere: (entityType: SyncEntityType, entityId: string) => {
-      remote.simulateForeignEdit(entityType, entityId);
+      simulator?.simulateForeignEdit(entityType, entityId);
       return syncNow();
     },
   };

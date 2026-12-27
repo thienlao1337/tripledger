@@ -169,6 +169,8 @@ describe('Discard a FAILED outbox entry', () => {
     let release!: () => void;
     const stalled = new Promise<void>((resolve) => (release = resolve));
     const slow: RemoteApi = {
+      connect: () => server.remote.connect(),
+      joinTrip: (id) => server.remote.joinTrip(id),
       push: (m) => server.remote.push(m),
       pull: (cursor, limit) => server.remote.pull(cursor, limit),
       fetchRates: () => server.remote.fetchRates(),

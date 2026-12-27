@@ -15,6 +15,7 @@ import {
   RemoteUnavailableError,
 } from '../contracts';
 import { pickWinner } from '../lww';
+import { clampSkew, missingParentMessage, parentsFirst, parentsOf } from '../server-rules';
 import { ensureRemoteSchema, remoteEntities, remoteMutations } from './remote-schema';
 
 export type FaultSettings = {
@@ -28,8 +29,7 @@ export type FaultSettings = {
 
 export const NO_FAULTS: FaultSettings = { offline: false, latencyMs: 0, failureRate: 0 };
 
-/** Timestamps further than this into the future are clamped to server time. */
-export const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+export const SIMULATED_SERVER_ID = 'simulated';
 
 export const SIMULATED_FOREIGN_DEVICE = 'sim-other-device';
 
@@ -74,8 +74,8 @@ type Deps = {
 /**
  * A real server implementation that happens to run in-process: idempotency log,
  * server-side LWW (the same `pickWinner` as the client), referential checks,
- * clock-skew clamping and a change cursor. Swap for an HTTP adapter with the same
- * `RemoteApi` contract to talk to a real backend.
+ * clock-skew clamping and a change cursor. `HttpRemoteApi` implements the same contract
+ * against the real server in `server/`; both answer to the same rules (`server-rules.ts`).
  */
 export class SimulatedRemoteApi implements RemoteApi {
   private readonly db: AppDatabase;
@@ -111,18 +111,63 @@ export class SimulatedRemoteApi implements RemoteApi {
       .limit(limit + 1)
       .all();
     const page = rows.slice(0, limit);
-    const changes = page.flatMap((row) => {
-      const snapshot = parseEntitySnapshot(row.entityType, row.data);
-      return snapshot ? [{ snapshot, serverUpdatedAt: row.serverUpdatedAt }] : [];
-    });
     const last = page[page.length - 1];
-    return { changes, cursor: last ? String(last.serverSeq) : cursor, hasMore: rows.length > limit };
+    const changes = page.flatMap((row) => this.toChange(row.entityType, row.entityId) ?? []);
+    return {
+      changes: parentsFirst([...this.undeliveredParents(changes, last?.serverSeq ?? after), ...changes]),
+      cursor: last ? String(last.serverSeq) : cursor,
+      hasMore: rows.length > limit,
+    };
+  }
+
+  /**
+   * Parents that changed after the end of this page: a client pulling from scratch does not
+   * have them yet, and its foreign keys would reject the page. They are simply sent twice.
+   */
+  private undeliveredParents(changes: readonly RemoteChange[], pageEnd: number): RemoteChange[] {
+    const found = new Map<string, RemoteChange>();
+    const visit = (snapshot: EntitySnapshot) => {
+      for (const ref of parentsOf(snapshot)) {
+        if (found.has(ref.entityId) || this.serverSeq(ref.entityType, ref.entityId) <= pageEnd) continue;
+        const parent = this.toChange(ref.entityType, ref.entityId);
+        if (!parent) continue;
+        found.set(ref.entityId, parent);
+        visit(parent.snapshot);
+      }
+    };
+    changes.forEach((change) => visit(change.snapshot));
+    return [...found.values()];
+  }
+
+  private toChange(entityType: SyncEntityType, entityId: string): RemoteChange | null {
+    const snapshot = this.load(this.db, entityType, entityId);
+    return snapshot ? { snapshot, serverUpdatedAt: this.serverUpdatedAt(this.db, snapshot) } : null;
+  }
+
+  private serverSeq(entityType: SyncEntityType, entityId: string): number {
+    return (
+      this.db
+        .select({ value: remoteEntities.serverSeq })
+        .from(remoteEntities)
+        .where(and(eq(remoteEntities.entityType, entityType), eq(remoteEntities.entityId, entityId)))
+        .get()?.value ?? 0
+    );
   }
 
   async fetchEntity(entityType: SyncEntityType, entityId: string): Promise<RemoteChange | null> {
     await this.network();
-    const snapshot = this.load(this.db, entityType, entityId);
-    return snapshot ? { snapshot, serverUpdatedAt: this.serverUpdatedAt(this.db, snapshot) } : null;
+    return this.toChange(entityType, entityId);
+  }
+
+  /** Always the same server, and no network involved: this never fails. */
+  async connect(): Promise<string> {
+    return SIMULATED_SERVER_ID;
+  }
+
+  /** The simulator has no memberships: every trip it holds is visible to every device. */
+  async joinTrip(tripId: string): Promise<boolean> {
+    await this.network();
+    return this.load(this.db, 'TRIP', tripId) !== null;
   }
 
   async fetchRates(): Promise<readonly RemoteRate[]> {
@@ -209,7 +254,7 @@ export class SimulatedRemoteApi implements RemoteApi {
     const missing = this.missingParent(tx, incoming);
     if (missing) return { status: 'REJECTED', reason: 'MISSING_PARENT', message: missing };
 
-    const clamped = this.clampSkew(incoming);
+    const clamped = clampSkew(incoming, this.now());
     const existing = this.load(tx, entityType, entityId);
     const winner = existing ? pickWinner(existing.data, clamped.data) : clamped.data;
     const applied = winner === clamped.data;
@@ -225,39 +270,8 @@ export class SimulatedRemoteApi implements RemoteApi {
   }
 
   private missingParent(tx: DbExecutor, snapshot: EntitySnapshot): string | null {
-    const exists = (type: SyncEntityType, id: string) => this.load(tx, type, id) !== null;
-    switch (snapshot.entityType) {
-      case 'TRIP':
-        return null;
-      case 'PARTICIPANT':
-        return exists('TRIP', snapshot.data.tripId) ? null : `Unknown trip ${snapshot.data.tripId}`;
-      case 'EXPENSE': {
-        if (!exists('TRIP', snapshot.data.tripId)) return `Unknown trip ${snapshot.data.tripId}`;
-        const people = new Set([snapshot.data.payerId, ...snapshot.data.splits.map((s) => s.participantId)]);
-        for (const id of people) if (!exists('PARTICIPANT', id)) return `Unknown participant ${id}`;
-        return null;
-      }
-    }
-  }
-
-  private clampSkew(snapshot: EntitySnapshot): EntitySnapshot {
-    const limit = this.now() + MAX_CLOCK_SKEW_MS;
-    if (snapshot.data.updatedAt <= limit) return snapshot;
-    const now = this.now();
-    const fix = <T extends { createdAt: number; updatedAt: number; deletedAt: number | null }>(d: T): T => ({
-      ...d,
-      updatedAt: now,
-      createdAt: Math.min(d.createdAt, now),
-      deletedAt: d.deletedAt === null ? null : Math.min(d.deletedAt, now),
-    });
-    switch (snapshot.entityType) {
-      case 'TRIP':
-        return { entityType: 'TRIP', data: fix(snapshot.data) };
-      case 'PARTICIPANT':
-        return { entityType: 'PARTICIPANT', data: fix(snapshot.data) };
-      case 'EXPENSE':
-        return { entityType: 'EXPENSE', data: fix(snapshot.data) };
-    }
+    const missing = parentsOf(snapshot).find((ref) => this.load(tx, ref.entityType, ref.entityId) === null);
+    return missing ? missingParentMessage(missing) : null;
   }
 
   private load(tx: DbExecutor, entityType: SyncEntityType, entityId: string): EntitySnapshot | null {

@@ -36,21 +36,30 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@hono/node-server": "^2.2.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/jest": "^30.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
+    "@types/ws": "^8.18.2",
     "babel-plugin-inline-import": "^3.0.0",
     "better-sqlite3": "^13.2.0",
     "coi-serviceworker": "0.1.7",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "hono": "^5.0.6",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.16",
+    "pg": "^8.23.1",
     "prettier": "3.10.2",
     "test-renderer": "~1.3.0",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "ws": "^8.23.4"
   },
   "scripts": {
     "start": "expo start",
@@ -59,14 +68,19 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "test:watch": "jest --watch",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "verify": "npm run typecheck && npm run lint && npm test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "export:pages": "node scripts/export-pages.mjs"
+    "export:pages": "node scripts/export-pages.mjs",
+    "server:dev": "tsx watch server/src/main.ts",
+    "server:build": "node server/build.mjs",
+    "server:test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects server",
+    "server:db:generate": "drizzle-kit generate --config server/drizzle.config.ts",
+    "export:web": "node scripts/export-web.mjs"
   },
   "private": true
 }

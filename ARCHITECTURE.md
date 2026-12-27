@@ -4,8 +4,8 @@
 > updates from the database with zero network latency, and a persistent outbox replicates
 > changes whenever connectivity allows.
 
-**Status:** Phases 1–4 done: architecture, schema and migrations; money and settlement domain; repositories,
-outbox, sync worker, simulated server and live hooks; screens, Sync Inspector, deep links, haptics and polish.
+**Status:** Phases 1–5 done: architecture, schema and migrations; money and settlement domain; repositories,
+outbox, sync worker, simulated server and live hooks; screens, Sync Inspector, deep links, haptics and polish; the sync server.
 Known gaps are listed in §14.
 
 ---
@@ -14,7 +14,7 @@ Known gaps are listed in §14.
 
 | Goals                                                          | Non-goals (for now)                                                        |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 100 % functional with no network: create, edit, delete, settle | Real multi-user backend & auth (a **simulated** remote stands in)          |
+| 100 % functional with no network: create, edit, delete, settle | Accounts with e-mail and password (devices are anonymous, §8)              |
 | Optimistic UI driven by the local DB, not by request/response  | Field-level / CRDT merging (aggregate-level LWW is enough here)            |
 | Reliable, ordered, idempotent replication with backoff         | Shipping to web (it runs there for development and demos only, see §11)    |
 | Exact money maths: integer minor units, deterministic rounding | Background sync while the app is killed (BackgroundTask is a later add-on) |
@@ -92,6 +92,7 @@ tripledger/
 ├── metro.config.js              ← .sql as source, .wasm as asset, COOP/COEP headers for web
 ├── jest.config.js               ← projects: core (Node, *.test.ts) and ui (jest-expo/ios, *.test.tsx)
 ├── jest/                        ← sql-aware babel transformer, UI test setup (router/safe-area mocks)
+├── server/                      ← the sync server: src/, migrations/, test/, Dockerfile (see server/README.md)
 └── src/
     ├── app/                     ← Expo Router routes ONLY (thin: read params, compose feature UI)
     │   ├── _layout.tsx          ← providers, database gate, Stack + modal/sheet presentation
@@ -110,7 +111,7 @@ tripledger/
     │   │   ├── database-gate.tsx← runs migrations before first render
     │   │   ├── migrations/      ← generated, versioned, committed
     │   │   └── testing/         ← better-sqlite3 test DB + fixtures (Node only)
-    │   ├── sync/                ← (Phase 3) outbox, worker, LWW, RemoteApi, simulator
+    │   ├── sync/                ← outbox, worker, LWW, server rules, RemoteApi: HTTP client and simulator
     │   └── platform/            ← (Phase 3) id generator, monotonic clock, NetInfo, haptics adapters
     ├── features/
     │   ├── trips/               ← trips + participants   {domain,data,hooks,ui}
@@ -549,10 +550,12 @@ clock (§6); the server clamps timestamps more than 5 min in the future to its o
 returns the canonical version. Upgrade path: a Hybrid Logical Clock, which fits the
 existing `(updated_at, origin_device_id)` key unchanged.
 
-### `RemoteApi` and the simulated server
+### `RemoteApi`: one contract, two servers
 
 ```ts
 interface RemoteApi {
+  connect(): Promise<string>; // introduces the device, returns the server's identity
+  joinTrip(tripId: string): Promise<boolean>; // access to a trip from an invite link
   push(mutation: OutboundMutation): Promise<PushResult>; // APPLIED | DUPLICATE | STALE | REJECTED
   pull(cursor: string | null, limit: number): Promise<PullResult>; // { changes, cursor, hasMore }
   fetchEntity(type: SyncEntityType, id: string): Promise<RemoteChange | null>; // for "Discard"
@@ -572,7 +575,22 @@ entity store, processed-idempotency-key table and change cursor, using the same 
 | Failure rate               | % of calls failing with a retryable 503                                   |
 | "Edit from another device" | writes a newer remote version of an entity, then pull shows LWW in action |
 
-Swapping in a real backend means implementing `HttpRemoteApi` with the same contract.
+`HttpRemoteApi` speaks the same contract to the server in `server/`. `EXPO_PUBLIC_API_URL` picks one of
+the two in the composition root; nothing else in the app knows which one it talks to. The rules both
+servers apply (LWW, parents, clock skew, delivery order) live in `core/sync/server-rules.ts` and
+`lww.ts`, and `server/test/contract.test.ts` runs one specification against both.
+
+**A new server gets everything.** `sync_state = 'SYNCED'` and the pull cursor are promises about one
+particular database. `connect()` returns that database's identity; when it differs from the remembered one
+(demo mode was switched to a real server, or the server lost its data), `attachToServer` forgets the
+cursor and rebuilds the outbox from the local rows, parents first.
+
+**Pages can be applied on their own.** The feed is ordered by each entity's latest change, so a trip
+renamed after its people were added comes after them, and the client's foreign keys would reject the
+people. The simulator therefore adds parents a page is missing; the real server never cuts a trip in two.
+
+**Live updates.** While online, `LiveConnection` holds a WebSocket on which the server says only
+"something changed"; the client then runs a normal sync. Losing the socket costs freshness, never data.
 
 ---
 
@@ -623,6 +641,14 @@ maps to the `src/app/join.tsx` route, which renders `features/invites/ui/join-sc
    fires a success haptic. An invite that cannot ever succeed (for example, an invalid name) is
    dropped instead of being retried forever. The user can leave the join screen, go offline or
    restart the app: the invite still completes.
+
+Before each pull the engine asks the server for access to the trips of pending invites (`joinTrip`).
+A trip id is a random UUID that is never listed anywhere, so knowing it _is_ the permission. That keeps
+the invite link creatable offline, before the server has even heard of the trip.
+
+**Who is "me"?** `kind = 'SELF'` is replicated and marks the trip's creator on every phone. The person
+holding _this_ phone is noted locally (`trips.own_participants` in `app_meta`) when they create or join the
+trip, and exposed as `isSelf`.
 
 A Node test drives two devices against one simulated server: device A creates a trip, device B
 opens the link offline, comes back online, pulls, and both converge on the same participant list.
@@ -695,6 +721,7 @@ All values are tokens in `shared/theme/tokens.ts`; components never hard-code a 
 | Schema              | Jest + better-sqlite3                                                | **done:** migrations apply/idempotent, bundle matches disk, every FK/CHECK/unique constraint, index usage for the worker query                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Repositories & sync | Jest + better-sqlite3 + `SimulatedRemoteApi` + manual clock & timers | **done:** tx atomicity and rollback, the `PENDING` ⇔ outbox invariant, compaction, offline queueing in FIFO order, rerun during a run, paged pull, rate refresh, backoff 1 s/2 s/4 s, `FAILED` after `MAX_RETRIES` and manual retry, exactly-once after a crash (DUPLICATE), corrupt payload, `MISSING_PARENT` cascade, STALE adoption, local wins, delete wins, clock-skew clamp, two-device convergence, change batching, discard (restore, cascade delete, `IN_USE`, offline, the sync interleaving), merging duplicates across two devices                                               |
 | UI                  | jest-expo (iOS preset) + RNTL v14 + `createTestServices`             | **done:** add expense (equal split), field errors, live exact-split guidance, cached and manual FX rate, trip list skeleton/empty/live totals, create trip with companions, suggested transfers and recording one, inspector offline queue, raw payload and backoff, tampered and offline join links, discarding a failed change (offline refusal, then success), route error boundary. The real repositories and sync engine run on in-memory SQLite; only the router, safe area and linking are mocked. The offline join completing after a pull is a Node test of the invites repository. |
+| Server              | Jest + PGlite, in CI also PostgreSQL 17                              | **done:** one contract for simulator and server; two app clients over real HTTP (invite, offline conflicts, leaving demo mode, wiped server, live nudges); access control, malformed input, rate limits, 60 concurrent writers with a reader that must not miss anything                                                                                                                                                                                                                                                                                                                     |
 | Web smoke           | Playwright against `expo start --web` (manual, not in `verify`)      | full journey in light and dark mode with no console errors; deep link join, repeat and tampered link                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Repositories are written against `AppDatabase`, a `BaseSQLiteDatabase<'sync', …>` contract that
@@ -705,36 +732,43 @@ in `client.ts`), so the code under test is the code that ships.
 
 ## 13. Decision log (ADRs)
 
-| #   | Decision                                                               | Why                                                                                             | Trade-off                                                                      |
-| --- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 001 | Client-generated UUIDv4 ids (`expo-crypto`)                            | create offline with no id remapping                                                             | 36-byte text keys                                                              |
-| 002 | Integer minor units, FX as decimal text, frozen base amount            | exact, reproducible balances                                                                    | conversion logic in the domain layer                                           |
-| 003 | State-based outbox (full snapshots)                                    | idempotent, compactable, order-tolerant                                                         | larger payloads than diffs                                                     |
-| 004 | Aggregate-level LWW, sticky tombstones, device-id tie-break            | simple, deterministic convergence                                                               | concurrent edits to different fields of one expense: last one wins whole       |
-| 005 | Synchronous expo-sqlite driver behind `AppDatabase`                    | same repositories run in Node tests                                                             | sync calls on the JS thread; fine for trip-scale data                          |
-| 006 | Denormalised `sync_state` on rows                                      | O(1) "pending" badge per row in live queries                                                    | invariant maintained by repositories (same tx)                                 |
-| 007 | StyleSheet design tokens over NativeWind                               | zero build config, fully typed tokens, no runtime class parsing                                 | more verbose styles                                                            |
-| 008 | SQLite as single source of truth; Zustand only for ephemeral state     | no cache invalidation, worker writes show up for free                                           | live queries must stay cheap (indexed)                                         |
-| 009 | Settlements stored as `kind = 'SETTLEMENT'` ledger entries             | one balance formula, settlements sync like anything else                                        | feed/stats must filter by kind                                                 |
-| 010 | Exact zero-sum partition (k ≤ 16) + greedy min-cash-flow               | provably minimal transfers at trip scale, deterministic                                         | O(2^k·k) step; pure greedy (≤ k − 1, not always minimal) beyond 16 people      |
-| 011 | Leftover cents rotated by a hash of the expense id                     | deterministic across devices _and_ fair across a trip                                           | splits are not "first person pays the extra cent", which is simpler to explain |
-| 012 | Half-up rounding, applied once per conversion                          | matches receipts; one rounding step per expense                                                 | –                                                                              |
-| 013 | Participant names unique per trip at app level, not via a unique index | two offline devices adding "Alice" must both replicate; a SQL constraint would wedge the outbox | duplicates are possible after a merge; the people panel offers to merge them   |
-| 014 | Own `useDbQuery` + `ChangeSource` instead of Drizzle `useLiveQuery`    | correct invalidation for joins and derived data; one batched re-read per tick                   | callers must list every table they read                                        |
-| 015 | Adopt the server's canonical copy on ack when the row is unchanged     | clamped timestamps must win, or replicas never converge                                         | an extra row write per ack                                                     |
-| 016 | Composition root in `src/bootstrap`, services through React context    | one place wires platform, DB, sync and stores; tests build the same graph with fakes            | context lookup per hook                                                        |
-| 017 | Editing an expense keeps its frozen FX rate (same currency, no manual) | balances must not move when someone fixes a description                                         | to re-price, the user changes the currency or types a rate                     |
-| 018 | Join status derived from data, with one effect write                   | survives navigation and restarts; no state machine in components                                | the screen needs the sync status as well as the DB                             |
-| 019 | Pending invites stored in `app_meta`, resolved after each pull         | an offline join completes later without the screen open                                         | a key-value JSON list instead of a table (fine at this size)                   |
-| 020 | UI time from the injected clock (`services.now`)                       | countdowns agree with the sync engine; deterministic tests                                      | components cannot call `Date.now()` directly                                   |
-| 021 | Deferred-render skeletons instead of loading flags                     | reads are synchronous; the skeleton only covers the first heavy paint                           | the skeleton shows for one frame, not while data loads                         |
-| 022 | Routes compose feature UIs; features never import each other's UI      | features stay independent; the dashboard is the only place they meet                            | a few render props (`renderAction`) instead of direct imports                  |
-| 023 | Trip companions created in the same transaction as the trip            | no half-created trip; duplicate names are rejected before anything is written                   | a larger `CreateTripInput`                                                     |
-| 024 | Web supported for development only, behind an async engine gate        | fast visual checks in a browser; same code path as native after the gate                        | needs COOP/COEP headers; not a shipping target                                 |
-| 025 | Discard = server copy wins, or local-only rows are deleted; exclusive  | the only way out of a permanently rejected change without corrupting replicas                   | needs connectivity; a used participant must wait for its expenses              |
-| 026 | Merging people rewrites history instead of aliasing ids                | balances stay a plain sum over entries; every device converges through normal sync              | an equal split with a double share becomes exact amounts                       |
-| 027 | Per-trip deterministic sky gradient, contrast checked by a test        | identity without photos; same look on every device; AA guaranteed for any sky                   | six skies, so trips can share one                                              |
-| 028 | `confirmAction` with a `.web` variant instead of `Alert` directly      | destructive actions worked on native only; one API for both                                     | `window.confirm` is plain on web                                               |
+| #   | Decision                                                                            | Why                                                                                                          | Trade-off                                                                      |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 001 | Client-generated UUIDv4 ids (`expo-crypto`)                                         | create offline with no id remapping                                                                          | 36-byte text keys                                                              |
+| 002 | Integer minor units, FX as decimal text, frozen base amount                         | exact, reproducible balances                                                                                 | conversion logic in the domain layer                                           |
+| 003 | State-based outbox (full snapshots)                                                 | idempotent, compactable, order-tolerant                                                                      | larger payloads than diffs                                                     |
+| 004 | Aggregate-level LWW, sticky tombstones, device-id tie-break                         | simple, deterministic convergence                                                                            | concurrent edits to different fields of one expense: last one wins whole       |
+| 005 | Synchronous expo-sqlite driver behind `AppDatabase`                                 | same repositories run in Node tests                                                                          | sync calls on the JS thread; fine for trip-scale data                          |
+| 006 | Denormalised `sync_state` on rows                                                   | O(1) "pending" badge per row in live queries                                                                 | invariant maintained by repositories (same tx)                                 |
+| 007 | StyleSheet design tokens over NativeWind                                            | zero build config, fully typed tokens, no runtime class parsing                                              | more verbose styles                                                            |
+| 008 | SQLite as single source of truth; Zustand only for ephemeral state                  | no cache invalidation, worker writes show up for free                                                        | live queries must stay cheap (indexed)                                         |
+| 009 | Settlements stored as `kind = 'SETTLEMENT'` ledger entries                          | one balance formula, settlements sync like anything else                                                     | feed/stats must filter by kind                                                 |
+| 010 | Exact zero-sum partition (k ≤ 16) + greedy min-cash-flow                            | provably minimal transfers at trip scale, deterministic                                                      | O(2^k·k) step; pure greedy (≤ k − 1, not always minimal) beyond 16 people      |
+| 011 | Leftover cents rotated by a hash of the expense id                                  | deterministic across devices _and_ fair across a trip                                                        | splits are not "first person pays the extra cent", which is simpler to explain |
+| 012 | Half-up rounding, applied once per conversion                                       | matches receipts; one rounding step per expense                                                              | –                                                                              |
+| 013 | Participant names unique per trip at app level, not via a unique index              | two offline devices adding "Alice" must both replicate; a SQL constraint would wedge the outbox              | duplicates are possible after a merge; the people panel offers to merge them   |
+| 014 | Own `useDbQuery` + `ChangeSource` instead of Drizzle `useLiveQuery`                 | correct invalidation for joins and derived data; one batched re-read per tick                                | callers must list every table they read                                        |
+| 015 | Adopt the server's canonical copy on ack when the row is unchanged                  | clamped timestamps must win, or replicas never converge                                                      | an extra row write per ack                                                     |
+| 016 | Composition root in `src/bootstrap`, services through React context                 | one place wires platform, DB, sync and stores; tests build the same graph with fakes                         | context lookup per hook                                                        |
+| 017 | Editing an expense keeps its frozen FX rate (same currency, no manual)              | balances must not move when someone fixes a description                                                      | to re-price, the user changes the currency or types a rate                     |
+| 018 | Join status derived from data, with one effect write                                | survives navigation and restarts; no state machine in components                                             | the screen needs the sync status as well as the DB                             |
+| 019 | Pending invites stored in `app_meta`, resolved after each pull                      | an offline join completes later without the screen open                                                      | a key-value JSON list instead of a table (fine at this size)                   |
+| 020 | UI time from the injected clock (`services.now`)                                    | countdowns agree with the sync engine; deterministic tests                                                   | components cannot call `Date.now()` directly                                   |
+| 021 | Deferred-render skeletons instead of loading flags                                  | reads are synchronous; the skeleton only covers the first heavy paint                                        | the skeleton shows for one frame, not while data loads                         |
+| 022 | Routes compose feature UIs; features never import each other's UI                   | features stay independent; the dashboard is the only place they meet                                         | a few render props (`renderAction`) instead of direct imports                  |
+| 023 | Trip companions created in the same transaction as the trip                         | no half-created trip; duplicate names are rejected before anything is written                                | a larger `CreateTripInput`                                                     |
+| 024 | Web supported for development only, behind an async engine gate                     | fast visual checks in a browser; same code path as native after the gate                                     | needs COOP/COEP headers; not a shipping target                                 |
+| 025 | Discard = server copy wins, or local-only rows are deleted; exclusive               | the only way out of a permanently rejected change without corrupting replicas                                | needs connectivity; a used participant must wait for its expenses              |
+| 026 | Merging people rewrites history instead of aliasing ids                             | balances stay a plain sum over entries; every device converges through normal sync                           | an equal split with a double share becomes exact amounts                       |
+| 027 | Per-trip deterministic sky gradient, contrast checked by a test                     | identity without photos; same look on every device; AA guaranteed for any sky                                | six skies, so trips can share one                                              |
+| 028 | `confirmAction` with a `.web` variant instead of `Alert` directly                   | destructive actions worked on native only; one API for both                                                  | `window.confirm` is plain on web                                               |
+| 029 | Sync server in the same repository, sharing the client's Zod schemas, LWW and rules | client and server cannot drift apart; one contract test for both                                             | the server is tied to TypeScript                                               |
+| 030 | One change feed per trip; the pull cursor maps trip → position                      | joining a trip needs no special backfill; the row lock that numbers changes also makes them visible in order | the cursor grows with the number of trips                                      |
+| 031 | Trip id as capability, anonymous devices with a self-made secret                    | no sign-up; invite links work offline                                                                        | whoever has the link can join; access cannot be revoked per person yet         |
+| 032 | Server identity + full re-upload instead of trusting `SYNCED` forever               | demo data survives the move to a server; a lost database heals itself from the phones                        | a one-time burst of pushes                                                     |
+| 033 | WebSocket carries "changed", never data                                             | one code path applies remote data; no ordering problems between socket and pull                              | one extra request per change                                                   |
+| 034 | An unreachable server never parks an outbox entry as `FAILED`                       | a server that is down for an hour is not the user's problem to retry                                         | the head of the queue keeps retrying (every 30–60 s)                           |
+| 035 | "Me" is a device-local fact, not a replicated one                                   | two people can share a trip and each see their own balance                                                   | trips from before this fall back to the creator                                |
 
 ---
 
@@ -743,8 +777,10 @@ in `client.ts`), so the code under test is the code that ships.
 - **No run on a physical device or simulator yet.** Native bundles export for iOS and Android and the
   UI is covered by RNTL tests and web checks, but gestures, keyboard behaviour, haptics and the
   native rendering of gradients, fonts and symbols still need checking on hardware.
-- **The remote is simulated** (a non-goal, §1). `HttpRemoteApi` is an interface with no real
-  backend behind it; the simulated server implements the full contract, `fetchEntity` included.
+- **The device secret is stored in the app's SQLite file.** On a phone that file is private to the app;
+  `expo-secure-store` would add the keychain on top.
+- **Access to a trip cannot be taken back:** removing someone from the people list does not remove their
+  device from the trip.
 - **An expense another device adds offline for the duplicate, after the merge,** arrives pointing
   at the removed participant. It still counts (balances keep removed people's history), but under
   the old name, and the merge banner no longer offers it, because it only looks at active people.

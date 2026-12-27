@@ -14,6 +14,15 @@ export function getOrCreateDeviceId(db: DbExecutor, ids: IdGenerator): string {
   return deviceId;
 }
 
+/** The secret half of this device's credentials: two random UUIDs, made up here and never shown. */
+export function getOrCreateDeviceSecret(db: DbExecutor, ids: IdGenerator): string {
+  const existing = getMeta(db, META_KEYS.deviceSecret);
+  if (existing) return existing;
+  const secret = `${ids.next()}-${ids.next()}`;
+  setMeta(db, META_KEYS.deviceSecret, secret);
+  return secret;
+}
+
 /** Newest LWW stamp already stored: the monotonic clock never issues anything older. */
 export function readClockFloor(db: DbExecutor): number {
   const newest = (table: typeof trips | typeof participants | typeof expenses) =>

@@ -21,5 +21,5 @@ export function useTrip(tripId: string) {
 
 export function useParticipants(tripId: string) {
   const { changes, trips } = useAppServices();
-  return useDbQuery(changes, () => trips.listParticipants(tripId), ['participants'], tripId);
+  return useDbQuery(changes, () => trips.listParticipants(tripId), ['participants', 'app_meta'], tripId);
 }

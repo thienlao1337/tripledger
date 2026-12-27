@@ -3,9 +3,10 @@ import { exchangeRates } from '@/core/db/schema';
 import type { AppDatabase } from '@/core/db/types';
 
 import { BACKOFF_MAX_MS, backoffDelayMs, MAX_RETRIES } from './backoff';
-import { parseEntitySnapshot, type RemoteApi } from './contracts';
+import { parseEntitySnapshot, type RemoteApi, RemoteUnavailableError } from './contracts';
 import { type DiscardError, type DiscardOutcome, removeNeverSynced, restoreServerCopy } from './discard';
 import { findEntry, markFailed, markInFlight, nextEntry, queueCounts, resetInFlight, scheduleRetry } from './outbox';
+import { attachToServer } from './reattach';
 import { acknowledgePush, reconcileRemote } from './reconcile';
 import { refreshRowSyncState } from './snapshots';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -38,6 +39,10 @@ export type SyncEngineDeps = {
   /** Wall clock: backoff scheduling and bookkeeping (not LWW stamps). */
   readonly now: () => number;
   readonly deviceId: string;
+  /** Ids for outbox entries when everything is queued again for a new server. */
+  readonly nextId: () => string;
+  /** Trips this device was invited to but does not have yet: access is requested before each pull. */
+  readonly pendingJoins?: () => readonly string[];
   /** Effective connectivity: NetInfo && !simulateOffline. */
   readonly isOnline: () => boolean;
   readonly random?: () => number;
@@ -55,9 +60,11 @@ export type SyncEngineDeps = {
  *
  * - **Single-flight:** one sync at a time. A request during a run sets `rerun`, so writes
  *   made mid-sync are picked up by an immediate second pass instead of being lost.
+ * - **Connect:** the device introduces itself; an unknown server gets everything (`reattach.ts`).
  * - **Push:** strict FIFO over the outbox, one mutation per request. Retryable failures
  *   stop the pass (order is preserved) and arm a timer for the backoff deadline.
  *   Permanent rejections park the entry as FAILED and the pass continues.
+ *   An unreachable or throttling server never parks an entry: that is not the entry's fault.
  * - **Pull:** pages of server changes after the stored cursor, merged with LWW; each
  *   page and its cursor are committed in one transaction.
  *
@@ -68,6 +75,8 @@ export class SyncEngine {
   /** A discard in progress: a sync requested meanwhile starts after it. */
   private exclusive: Promise<unknown> | null = null;
   private rerun = false;
+  /** Runs in a row that could not connect or pull: widens the backoff. */
+  private failedRuns = 0;
   private cancelTimer: (() => void) | null = null;
   private readonly random: () => number;
   private readonly setTimer: (callback: () => void, ms: number) => () => void;
@@ -188,6 +197,14 @@ export class SyncEngine {
 
     if (!this.deps.isOnline()) return report('OFFLINE', { pushed, rejected });
 
+    // ---- connect ------------------------------------------------------------
+    try {
+      const serverId = await this.deps.remote.connect();
+      db.transaction((tx) => attachToServer(tx, { nextId: this.deps.nextId, now: this.deps.now() }, serverId));
+    } catch (error) {
+      return this.retryLater({ pushed, rejected }, error);
+    }
+
     // ---- push ---------------------------------------------------------------
     for (;;) {
       const next = nextEntry(db, this.deps.now());
@@ -229,7 +246,7 @@ export class SyncEngine {
       } catch (error) {
         const attempt = entry.retryCount + 1;
         const message = describe(error);
-        if (attempt >= this.maxRetries) {
+        if (attempt >= this.maxRetries && !isServerOutOfReach(error)) {
           db.transaction((tx) => markFailed(tx, entry.id, `Gave up after ${attempt} attempts: ${message}`, attempt));
           rejected++;
           continue;
@@ -244,6 +261,7 @@ export class SyncEngine {
     // ---- pull ---------------------------------------------------------------
     let pulled = 0;
     try {
+      for (const tripId of this.deps.pendingJoins?.() ?? []) await this.deps.remote.joinTrip(tripId);
       for (;;) {
         const cursor = getMeta(db, META_KEYS.pullCursor);
         const page = await this.deps.remote.pull(cursor, this.pullPageSize);
@@ -258,13 +276,18 @@ export class SyncEngine {
     } catch (error) {
       // Transient network errors and local apply failures alike: the page's transaction
       // rolled back and the cursor did not move, so retrying later is always safe.
-      const nextAttemptAt = this.deps.now() + backoffDelayMs(0, this.random);
-      this.armTimer(nextAttemptAt);
-      return report('RETRY_SCHEDULED', { pushed, rejected, pulled, nextAttemptAt, error: describe(error) });
+      return this.retryLater({ pushed, rejected, pulled }, error);
     }
 
+    this.failedRuns = 0;
     setMeta(db, META_KEYS.lastSyncedAt, String(this.deps.now()));
     return report('SYNCED', { pushed, rejected, pulled });
+  }
+
+  private retryLater(progress: { pushed: number; rejected: number; pulled?: number }, error: unknown): SyncReport {
+    const nextAttemptAt = this.deps.now() + backoffDelayMs(this.failedRuns++, this.random);
+    this.armTimer(nextAttemptAt);
+    return report('RETRY_SCHEDULED', { ...progress, nextAttemptAt, error: describe(error) });
   }
 
   private async refreshRatesIfStale(): Promise<void> {
@@ -312,6 +335,11 @@ function report(
     nextAttemptAt: parts.nextAttemptAt ?? null,
     error: parts.error ?? null,
   };
+}
+
+/** The request never got a verdict: no route to the server, or it asked us to slow down. */
+function isServerOutOfReach(error: unknown): boolean {
+  return error instanceof RemoteUnavailableError && (error.kind === 'OFFLINE' || error.kind === 'RATE_LIMITED');
 }
 
 function describe(error: unknown): string {

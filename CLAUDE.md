@@ -9,6 +9,7 @@ Read `ARCHITECTURE.md` before changing anything in `src/core` or a feature's `da
 ```bash
 npm run verify               # typecheck + lint + tests: must pass before any task is done
 npm test                     # Jest (Node): domain + SQLite integration tests
+npm run server:test          # sync server only (server/); TEST_DATABASE_URL=postgres://… for a real PostgreSQL
 npm run format               # Prettier (single quotes, width 120)
 npm run db:generate -- --name <change>   # new versioned migration after editing schema.ts
 npx expo start --clear       # clear Metro cache if a migration .sql was edited in place
@@ -36,8 +37,13 @@ npx expo start --clear       # clear Metro cache if a migration .sql was edited 
    which applies the real migrations to in-memory SQLite. UI tests are `*.test.tsx` (the `ui` Jest
    project) and render with `renderWithServices(<Screen />, createTestServices())`: the real repositories
    and sync engine, not mocks. RNTL v14 `render`/`fireEvent`/`userEvent` are async: await them.
+   Server tests start the real server (`startTestServer`) and use the real client against it.
 9. UI imports types from hooks, never from `data/`: re-export the type from the hook. Feature UIs don't
    import each other; routes compose them. Read the time from `useAppServices().now`, not `Date.now()`.
+
+10. Rules that decide what the server accepts belong in `src/core/sync/server-rules.ts` or `lww.ts`, never in
+    `server/` alone: the simulator must behave the same. A new rule needs a case in `server/test/contract.test.ts`.
+11. "Me" is `participant.isSelf` (device-local). `kind === 'SELF'` only says who created the trip.
 
 ## Design rules
 

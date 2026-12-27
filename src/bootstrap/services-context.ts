@@ -19,7 +19,10 @@ export type AppServices = {
   readonly trips: TripsRepository;
   readonly expenses: ExpensesRepository;
   readonly engine: SyncEngine;
-  readonly remote: SimulatedRemoteApi;
+  /** The in-app server of demo mode. Null when the app talks to a real one. */
+  readonly simulator: SimulatedRemoteApi | null;
+  /** Address of the real server. Null in demo mode. */
+  readonly serverUrl: string | null;
   readonly changes: ChangeSource;
   readonly haptics: HapticsPort;
   readonly syncStatus: SyncStatusStore;

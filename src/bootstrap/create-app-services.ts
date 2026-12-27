@@ -8,22 +8,25 @@ import { connectExpoChangeListener } from '@/core/db/expo-change-listener';
 import * as schema from '@/core/db/schema';
 import { createMonotonicClock } from '@/core/platform/clock';
 import { expoIdGenerator } from '@/core/platform/expo-ids';
-import { expoHaptics, netInfoMonitor, onForeground } from '@/core/platform/expo-platform';
+import { expoHaptics, networkMonitor, onForeground } from '@/core/platform/expo-platform';
 import {
   createDemoSettingsStore,
   DemoSettingsSchema,
   loadDemoSettings,
   saveDemoSettings,
 } from '@/core/sync/demo-settings';
+import { HttpRemoteApi } from '@/core/sync/http-remote-api';
+import { LiveConnection } from '@/core/sync/live-connection';
 import { SimulatedRemoteApi } from '@/core/sync/simulated-remote/simulated-remote-api';
 import { SyncEngine, type SyncEvent } from '@/core/sync/sync-engine';
 import { createSyncStatusStore } from '@/core/sync/sync-status';
 import { seedBundledRates } from '@/features/expenses/data/exchange-rates-repository';
 import { createExpensesRepository } from '@/features/expenses/data/expenses-repository';
-import { resolvePendingInvites } from '@/features/invites/data/pending-invites-repository';
+import { listPendingInvites, resolvePendingInvites } from '@/features/invites/data/pending-invites-repository';
 import { createTripsRepository } from '@/features/trips/data/trips-repository';
 
-import { getOrCreateDeviceId, readClockFloor } from './bootstrap-helpers';
+import { getOrCreateDeviceId, getOrCreateDeviceSecret, readClockFloor } from './bootstrap-helpers';
+import { resolveServerUrl } from './server-url';
 import type { AppServices } from './services-context';
 
 /** The simulated server's own database file: never shares a connection with the client. */
@@ -48,16 +51,27 @@ export function createAppServices(): AppServices {
   const demoSettings = createDemoSettingsStore(loadDemoSettings(db));
   const isOnline = () => syncStatus.getState().networkConnected && !demoSettings.getState().simulateOffline;
 
-  const remote = new SimulatedRemoteApi({
-    db: drizzle(openDatabaseSync(REMOTE_SIM_DATABASE_NAME), { schema }),
-    now: Date.now,
-    // Offline is enforced by the engine (isOnline); the server only simulates latency and 503s.
-    faults: () => ({
-      offline: false,
-      latencyMs: demoSettings.getState().latencyMs,
-      failureRate: demoSettings.getState().failureRate,
-    }),
-  });
+  // One switch between demo mode (a server inside the app) and a real server.
+  const serverUrl = resolveServerUrl(process.env.EXPO_PUBLIC_API_URL);
+  const simulator =
+    serverUrl === null
+      ? new SimulatedRemoteApi({
+          db: drizzle(openDatabaseSync(REMOTE_SIM_DATABASE_NAME), { schema }),
+          now: Date.now,
+          // Offline is enforced by the engine (isOnline); the server only simulates latency and 503s.
+          faults: () => ({
+            offline: false,
+            latencyMs: demoSettings.getState().latencyMs,
+            failureRate: demoSettings.getState().failureRate,
+          }),
+        })
+      : null;
+  const http =
+    serverUrl === null
+      ? null
+      : new HttpRemoteApi({ baseUrl: serverUrl, deviceId, secret: getOrCreateDeviceSecret(db, expoIdGenerator) });
+  const remote = simulator ?? http;
+  if (!remote) throw new Error('No server configured'); // unreachable: one of the two always exists
 
   const onEvent = (event: SyncEvent) => {
     switch (event.type) {
@@ -84,8 +98,31 @@ export function createAppServices(): AppServices {
     }
   };
 
-  const engine = new SyncEngine({ db, remote, now: Date.now, deviceId, isOnline, onEvent });
+  const engine = new SyncEngine({
+    db,
+    remote,
+    now: Date.now,
+    deviceId,
+    nextId: () => expoIdGenerator.next(),
+    pendingJoins: () => [...new Set(listPendingInvites(db).map((invite) => invite.tripId))],
+    isOnline,
+    onEvent,
+  });
   const sync = () => void engine.requestSync().catch(() => undefined);
+
+  const live =
+    http && serverUrl
+      ? new LiveConnection({
+          url: `${serverUrl.replace(/^http/, 'ws')}/v1/live`,
+          token: http.token,
+          onChange: sync,
+        })
+      : null;
+  /** Another device's changes arrive by push while online; every other trigger is a plain sync. */
+  const goOnline = () => {
+    sync();
+    live?.open();
+  };
 
   let debounce: ReturnType<typeof setTimeout> | null = null;
   const scheduleSync = () => {
@@ -111,7 +148,8 @@ export function createAppServices(): AppServices {
     trips,
     expenses: createExpensesRepository(repositoryContext),
     engine,
-    remote,
+    simulator,
+    serverUrl,
     changes,
     haptics: expoHaptics,
     syncStatus,
@@ -122,24 +160,27 @@ export function createAppServices(): AppServices {
       const next = DemoSettingsSchema.parse({ ...demoSettings.getState(), ...patch });
       demoSettings.setState(next, true);
       saveDemoSettings(db, next);
-      if (!wasOnline && isOnline()) sync();
+      if (!wasOnline && isOnline()) goOnline();
+      if (wasOnline && !isOnline()) live?.close();
     },
     start() {
       engine.recover();
       resolvePendingInvites(db, trips);
       const stops = [
         connectExpoChangeListener(changes, DATABASE_NAME),
-        netInfoMonitor.subscribe((connected) => {
+        networkMonitor.subscribe((connected) => {
           const wasOnline = isOnline();
           syncStatus.setState({ networkConnected: connected });
-          if (!wasOnline && isOnline()) sync();
+          if (!wasOnline && isOnline()) goOnline();
+          if (wasOnline && !isOnline()) live?.close();
         }),
-        onForeground(sync),
+        onForeground(() => (isOnline() ? goOnline() : undefined)),
       ];
-      sync();
+      if (isOnline()) goOnline();
       return () => {
         stops.forEach((stop) => stop());
         if (debounce) clearTimeout(debounce);
+        live?.close();
         engine.dispose();
       };
     },

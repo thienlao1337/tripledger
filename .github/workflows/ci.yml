@@ -7,6 +7,13 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -17,4 +24,23 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # Domain, SQLite, UI and the server on in-process PGlite…
       - run: npm test
+      # …and the server again on a real PostgreSQL, where writers actually run in parallel.
+      - run: npm run server:test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  # Builds the image and checks that the complete installation starts and serves app and API.
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach --wait --wait-timeout 120
+      - run: |
+          curl --fail --silent http://localhost:8787/healthz | grep '"ok"'
+          curl --fail --silent http://localhost:8787/ | grep '<div id="root">'
+          curl --fail --silent http://localhost:8787/v1/devices -H 'content-type: application/json' \
+            -d '{"deviceId":"ci","secret":"ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci"}' | grep serverId
+      - if: failure()
+        run: docker compose logs

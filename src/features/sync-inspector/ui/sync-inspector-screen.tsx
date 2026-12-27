@@ -13,8 +13,9 @@ const LATENCIES = [0, 400, 1500, 3000] as const;
 const FAILURE_RATES = [0, 0.25, 0.5, 1] as const;
 
 /**
- * Demo mode for the offline-first engine: flip the network, inject latency and failures,
- * and watch the raw outbox drain into the (simulated) server, row by row.
+ * A window into the offline-first engine: go offline and watch the raw outbox drain into the
+ * server, row by row. In demo mode it can also inject latency and failures and shows what the
+ * simulated server holds.
  */
 export function SyncInspectorScreen() {
   const inspector = useSyncInspector();
@@ -30,6 +31,7 @@ export function SyncInspectorScreen() {
   }, [clock]);
   const { status, settings, outbox } = inspector;
   const entries = outbox.status === 'ready' ? outbox.data : [];
+  const isDemo = inspector.serverUrl === null;
   const failed = entries.filter((e) => e.status === 'FAILED').length;
 
   return (
@@ -40,6 +42,9 @@ export function SyncInspectorScreen() {
       <Section title="Status">
         <Card style={{ gap: spacing.xs }}>
           <AppText variant="heading">{badge.label}</AppText>
+          <AppText variant="caption" tone="secondary" selectable>
+            Server: {inspector.serverUrl ?? 'simulated in this app'}
+          </AppText>
           <AppText variant="caption" tone="secondary">
             Device network: {status.networkConnected ? 'connected' : 'offline'}
             {settings.simulateOffline ? ' · offline simulated' : ''}
@@ -65,7 +70,7 @@ export function SyncInspectorScreen() {
         </Card>
       </Section>
 
-      <Section title="Demo controls">
+      <Section title={isDemo ? 'Demo controls' : 'Controls'}>
         <Card style={{ gap: spacing.lg }}>
           <View style={[styles.row, styles.between]}>
             <View style={styles.grow}>
@@ -81,26 +86,30 @@ export function SyncInspectorScreen() {
               trackColor={{ true: colors.accent, false: colors.border }}
             />
           </View>
-          <ChipGroup label="Server latency" scrollable>
-            {LATENCIES.map((ms) => (
-              <Chip
-                key={ms}
-                label={ms === 0 ? 'None' : `${ms} ms`}
-                selected={settings.latencyMs === ms}
-                onPress={() => inspector.setLatencyMs(ms)}
-              />
-            ))}
-          </ChipGroup>
-          <ChipGroup label="Server errors (HTTP 503)" scrollable>
-            {FAILURE_RATES.map((rate) => (
-              <Chip
-                key={rate}
-                label={rate === 0 ? 'None' : `${rate * 100}%`}
-                selected={settings.failureRate === rate}
-                onPress={() => inspector.setFailureRate(rate)}
-              />
-            ))}
-          </ChipGroup>
+          {isDemo ? (
+            <>
+              <ChipGroup label="Server latency" scrollable>
+                {LATENCIES.map((ms) => (
+                  <Chip
+                    key={ms}
+                    label={ms === 0 ? 'None' : `${ms} ms`}
+                    selected={settings.latencyMs === ms}
+                    onPress={() => inspector.setLatencyMs(ms)}
+                  />
+                ))}
+              </ChipGroup>
+              <ChipGroup label="Server errors (HTTP 503)" scrollable>
+                {FAILURE_RATES.map((rate) => (
+                  <Chip
+                    key={rate}
+                    label={rate === 0 ? 'None' : `${rate * 100}%`}
+                    selected={settings.failureRate === rate}
+                    onPress={() => inspector.setFailureRate(rate)}
+                  />
+                ))}
+              </ChipGroup>
+            </>
+          ) : null}
           <View style={[styles.row, { gap: spacing.sm }]}>
             <View style={styles.grow}>
               <Button
@@ -142,20 +151,22 @@ export function SyncInspectorScreen() {
         )}
       </Section>
 
-      <Section title={`Simulated server (${inspector.serverEntities.length})`}>
-        <AppText variant="caption" tone="secondary">
-          “Edit elsewhere” writes a newer version from another device. The next pull applies it here by last-write-wins;
-          a pending local edit made later still wins.
-        </AppText>
-        {inspector.serverEntities.slice(0, 50).map((entity) => (
-          <ServerRow
-            key={`${entity.entityType}:${entity.entityId}`}
-            entity={entity}
-            now={now}
-            onEditElsewhere={() => void inspector.simulateEditElsewhere(entity.entityType, entity.entityId)}
-          />
-        ))}
-      </Section>
+      {isDemo ? (
+        <Section title={`Simulated server (${inspector.serverEntities.length})`}>
+          <AppText variant="caption" tone="secondary">
+            “Edit elsewhere” writes a newer version from another device. The next pull applies it here by
+            last-write-wins; a pending local edit made later still wins.
+          </AppText>
+          {inspector.serverEntities.slice(0, 50).map((entity) => (
+            <ServerRow
+              key={`${entity.entityType}:${entity.entityId}`}
+              entity={entity}
+              now={now}
+              onEditElsewhere={() => void inspector.simulateEditElsewhere(entity.entityType, entity.entityId)}
+            />
+          ))}
+        </Section>
+      ) : null}
     </ScrollView>
   );
 }
